@@ -145,6 +145,13 @@ hop's HMAC must be nonzero, since `Process` treats a zero `next_hmac` as
 the end of the route. The chance is `2^-256` per hop, so it is not a bug,
 but it is an assumption of correctness and is now written down.
 
+The first statement of that hypothesis was wrong in a way worth recording:
+it said the MAC is nonzero on every input, which no real HMAC satisfies,
+since some input almost certainly maps to zero. The independent review
+caught it. The proof only ever used the tags of the packet being built, so
+the hypothesis now says exactly that, and the `2^-256` argument applies to
+it. The same review found no place where the model and the Go disagree.
+
 The model checks out against all three committed vectors with the real
 ChaCha20 streams, but two inputs come from the vectors rather than being
 computed: the HMAC, which the model treats as opaque, and the padding,

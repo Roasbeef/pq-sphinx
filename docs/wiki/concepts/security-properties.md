@@ -50,9 +50,10 @@ the ways listed on the [KEM Sphinx](kem-sphinx.md) page.
 hops. `TestRandomRoutes` is a property test over random hop counts and
 payload lengths. `TestVectors` pins the bytes. The Lean model proves the
 round trip for every route that fits, any keystream and any HMAC, assuming
-no forwarding hop's HMAC is all zero; a zero `next_hmac` marks the final
-hop, so such a tag would end the route early, with probability `2^-256` per
-hop for HMAC-SHA256. The model is a hand transcription of the Go code, and
+the tag of each packet built for a hop after the first is not all zero; a
+zero `next_hmac` marks the final hop, so such a tag would end the route
+early, with probability about `2^-256` per forwarding hop for HMAC-SHA256
+under a key the attacker does not know. The model is a hand transcription of the Go code, and
 it reproduces the three committed vectors.
 
 **Integrity.** `TestTamperingIsDetected` flips one bit at every thirteenth

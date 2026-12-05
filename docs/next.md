@@ -1,8 +1,9 @@
 # Current handoff
 
-Written 2026-12-05 against the tree at the repository's first commits,
-which are pushed to `main` at <https://github.com/Roasbeef/pq-sphinx>. Every
-claim below was checked against the tree on that date; re-baseline it, do
+Written 2026-12-05 against the branch `lean-packet-algebra`, which is
+`main` (pushed to <https://github.com/Roasbeef/pq-sphinx>) plus the Lean
+model of the packet algebra. The branch is not pushed or merged. Every
+claim below was checked against that tree on that date; re-baseline it, do
 not carry it forward.
 
 ## Where it is
@@ -28,6 +29,13 @@ The failure path reproduces BOLT 4's own "Returning Errors" vector
 (`testdata/bolt4-failure.json`). That is the only part of the code checked
 against an implementation-independent source.
 
+Step 1 of the formal plan is done on this branch: a hand-written Lean 4
+model of the packet algebra, with P1 (round trip), P2 (filler) and P3
+(parser safety) proven and the model checked against all three test
+vectors. `make lean` builds it; `make check` does not, since it needs
+`elan`. These are functional properties. Nothing about the scheme's
+security is proven. See [formal/lean/README.md](formal/lean/README.md).
+
 What exists beyond the code:
 
 - [spec/pq-onion-routing.md](spec/pq-onion-routing.md): draft 0 of the
@@ -37,7 +45,9 @@ What exists beyond the code:
 - [formal/plan.md](formal/plan.md): which properties to prove with which
   tool, and the security model the proofs have to be stated against (the
   Sphinx paper's four properties, the 2020 corrections to them, and where
-  this format differs). Plan only.
+  this format differs). Step 1 done, the rest plan only.
+- [formal/lean/](formal/lean/README.md): the Lean model, its proofs, and
+  its check against the vectors.
 - [adr/](adr/README.md): four decisions.
 - [index.md](index.md) and `wiki/`: the knowledge base, maintained under the
   rules in `AGENTS.md`.
@@ -86,8 +96,8 @@ These are the owner's calls. Nothing in the code presumes an answer.
 Check these before starting anything, since another session may hold them.
 
 - **Lean packet algebra**, branch `lean-packet-algebra`, `docs/formal/lean/`.
-  Started 2026-12-05. Target: the filler theorem (P2) first, then the round
-  trip (P1) and parser bounds (P3).
+  Done 2026-12-05 and waiting for the owner to review and merge; not pushed.
+  Everything in item 2 below describes this branch.
 - **Combiner decision**, <https://github.com/Roasbeef/pq-sphinx/issues/1>.
   Open, nobody working on it.
 
@@ -101,13 +111,33 @@ Check these before starting anything, since another session may hold them.
    authors' known-answer tests, which have to be fetched from the paper's
    repository first. Then `TestEndToEnd` covers it by adding it to
    `kem.All`, and the size-only entries in `kem/sizes.go` go away.
-2. **Lean model of the packet algebra.** Step 1 of the formal plan: `wrap`,
-   `peel` and `filler` over an abstract keystream, with the round-trip,
-   filler and bounds theorems. Exit: `lake build` with no `sorry`. In
-   progress as of 2026-12-05 on the branch `lean-packet-algebra`, under
-   `docs/formal/lean/`; nothing from it is on `main` yet, so check that
-   branch before starting over. The model is to be written as plain pure
-   functions so that it can later be the specification for the next item.
+2. **Lean model of the packet algebra.** Done on the branch
+   `lean-packet-algebra`, under `docs/formal/lean/`; merge it. What is
+   proven, with no `sorry` and only Lean's standard axioms:
+   - P1, round trip (`deliver_wrap`, `peel_wrapAux_forward`,
+     `peel_wrapAux_final`): the packet the wrap builds for a hop peels into
+     its payload and exactly the packet built for the next hop, or into its
+     payload alone at the last hop.
+   - P2, filler (`filler_correct`, `forwardThrough_wrap`, from the
+     invariant `tail_wrapAux`): after every forwarding hop, the final hop's
+     routing info ends in exactly the filler the origin computed, for any
+     frame lengths that fit in R. It needs nothing of the parser.
+   - P3, parser safety (`peel_safe`, `boundsCheck_eq_go`): `peel` fails or
+     returns slices inside the routing info and a well-sized next packet,
+     and its bounds check rejects exactly what the Go check rejects under
+     BigSize and the 41-byte floor.
+   - BigSize (`bigSize_lawful`): decodes what it encodes below `2^64`.
+
+   Over arbitrary keystreams and an opaque HMAC, assuming ciphertexts of C
+   bytes and tags of 32, `R < 2^64`, and that the tag of each packet built
+   for a hop after the first is not all zero (a zero `next_hmac` ends the
+   route; about `2^-256` per hop). What is not proven or not modelled: the
+   model is hand-written, not extracted, so nothing ties it to the Go
+   mechanically; the HMAC's inputs, the KEM, key derivation, the version
+   byte, `DecodePacket` and the failure path are outside it; and nothing
+   about an adversary is modelled. The vector check takes each hop's HMAC
+   from its packet and recovers the padding from the final hop, and the
+   vectors exercise only the one-byte BigSize form.
 3. **Goose and Perennial spike.** Perennial
    (<https://github.com/mit-pdos/perennial>) is now Lean 4 on iris-lean,
    with goose in the same repository translating Go source into a Lean
