@@ -224,3 +224,10 @@ nonzero, since a zero `next_hmac` ends the route; the pages now say so. An
 independent review found no divergence from the Go; it led to narrowing
 that hypothesis from every MAC input to the built packet's tags, and to a
 lemma tying `peel`'s bounds check to the Go check under BigSize.
+
+## [2026-12-05] change | Lean model merged to main
+
+The branch `lean-packet-algebra` was fast-forwarded into `main` at
+`3922d18` and pushed, after `make lean` and `make check` both exited 0 on
+it. Updated next and formal/plan, which still described the branch as
+unmerged.

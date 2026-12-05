@@ -1,8 +1,8 @@
 # Current handoff
 
-Written 2026-12-05 against the branch `lean-packet-algebra`, which is
-`main` (pushed to <https://github.com/Roasbeef/pq-sphinx>) plus the Lean
-model of the packet algebra. The branch is not pushed or merged. Every
+Written 2026-12-05 against `main` at `3922d18`, pushed to
+<https://github.com/Roasbeef/pq-sphinx>, which includes the Lean model of
+the packet algebra. Every
 claim below was checked against that tree on that date; re-baseline it, do
 not carry it forward.
 
@@ -95,9 +95,6 @@ These are the owner's calls. Nothing in the code presumes an answer.
 
 Check these before starting anything, since another session may hold them.
 
-- **Lean packet algebra**, branch `lean-packet-algebra`, `docs/formal/lean/`.
-  Done 2026-12-05 and waiting for the owner to review and merge; not pushed.
-  Everything in item 2 below describes this branch.
 - **Combiner decision**, <https://github.com/Roasbeef/pq-sphinx/issues/1>.
   Open, nobody working on it.
 
@@ -111,8 +108,8 @@ Check these before starting anything, since another session may hold them.
    authors' known-answer tests, which have to be fetched from the paper's
    repository first. Then `TestEndToEnd` covers it by adding it to
    `kem.All`, and the size-only entries in `kem/sizes.go` go away.
-2. **Lean model of the packet algebra.** Done on the branch
-   `lean-packet-algebra`, under `docs/formal/lean/`; merge it. What is
+2. **Lean model of the packet algebra.** Done and merged
+   to `main` on 2026-12-05, under `docs/formal/lean/`. What is
    proven, with no `sorry` and only Lean's standard axioms:
    - P1, round trip (`deliver_wrap`, `peel_wrapAux_forward`,
      `peel_wrapAux_final`): the packet the wrap builds for a hop peels into

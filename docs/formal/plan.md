@@ -1,6 +1,6 @@
 # Formal verification plan
 
-Status, 2026-12-05: step 1 is done on the branch `lean-packet-algebra`.
+Status, 2026-12-05: step 1 is done and on `main`.
 P1, P2 and P3 are proven in Lean over a hand-written model of the
 byte-level algorithm; see [the Lean model](lean/README.md). Steps 2 to 5
 are plan only, and nothing about the scheme's security is proven. Lean 4,
