@@ -1,10 +1,12 @@
 # Formal verification plan
 
-Status: plan only, 2026-12-05. No model or proof has been written on
-`main`; a Lean model of step 1 is in progress on the branch
-`lean-packet-algebra`. Lean 4, ProVerif, Tamarin, EasyCrypt and TLC are
-installed on the development machine; `docs/execution.md` section 7 says
-where and how to run each. CryptoVerif is not installed.
+Status, 2026-12-05: step 1 is done on the branch `lean-packet-algebra`.
+P1, P2 and P3 are proven in Lean over a hand-written model of the
+byte-level algorithm; see [the Lean model](lean/README.md). Steps 2 to 5
+are plan only, and nothing about the scheme's security is proven. Lean 4,
+ProVerif, Tamarin, EasyCrypt and TLC are installed on the development
+machine; `docs/execution.md` section 7 says where and how to run each.
+CryptoVerif is not installed.
 
 This document says which properties of the [KEM Sphinx
 specification](../spec/pq-onion-routing.md) are worth proving, which tool
@@ -327,6 +329,31 @@ extraction once the theorems are stable.
 Exit: `lake build` passes with no `sorry`, and the model's output matches
 `testdata/vectors.json` for a keystream instantiated from the vectors.
 
+**Result (2026-12-05).** Done, hand-written. The model and its proofs are in
+[lean/](lean/README.md), and `make lean` builds them. P1, P2 and P3 are
+proven with no `sorry`, the length prefix is abstracted behind a codec law
+that the BigSize codec is proven to satisfy, and the model reproduces every
+packet of all three routes in `testdata/vectors.json` with the HMAC taken as
+recorded and the padding recovered from the final hop. Two things came out
+of it. P1 needs the tag of each packet the wrap builds, after the first hop's, to
+be nonzero, because a zero `next_hmac` ends the route; the probability is
+about `2^-256` per forwarding hop, and it is now a stated hypothesis. And P2 needs nothing of the parser: it is a fact
+about keystreams and frame lengths alone.
+
+**A route to the Go code itself.** Perennial
+(<https://github.com/mit-pdos/perennial>) now runs on Lean 4 over
+iris-lean, and its goose tool translates Go source into a Lean model. That
+would let P1 to P3 be proved of `generateFiller` and `Process` as written,
+replacing the question of whether to extract or hand-write this model: the
+hand-written `filler` and `peel` become the specifications that Hoare
+triples for the translated functions are stated against. The model is
+written as plain functions over `List UInt8` and pinned to v4.36.0, the
+toolchain Perennial's `lean-toolchain` names, with that in mind. Nothing has
+been tried. Perennial's README also says it has a crash semantics and a
+crash adequacy theorem but no crash program logic yet, which bears on step 5
+and the replay log under crashes. All of this is as read from the README on
+2026-12-05, not tested.
+
 ### 2. ProVerif: the header as a protocol (P4, P5, P8, P10)
 
 Model the KEM as `decaps(sk, encaps(pk(sk), r)) = ss(pk(sk), r)`, with
@@ -391,7 +418,9 @@ target.
 
 ## What testing already covers
 
-Until the proofs exist, the evidence is tests. `TestRandomRoutes` checks P1
+P1, P2 and P3 are proven in Lean over the model (step 1); the tests below
+check the Go code, which the model transcribes by hand. For the rest, the
+evidence is tests. `TestRandomRoutes` checks P1
 and P2 on random frame lengths, `TestMalformedFrames`, `TestSmallRoutingInfo`,
 `FuzzProcess` and `FuzzFrame` check P3, `TestTamperingIsDetected` checks
 single-bit cases of P4, `TestPaddingIsRandom` checks the precondition of P7
@@ -403,7 +432,11 @@ P12. None of these says anything about an adversary.
 
 ## Open questions
 
-- Should the Lean model be extracted from the Go code or written by hand?
+- Can goose translate `generateFiller` and `Process`, and can Perennial
+  prove them against the step 1 model? That would replace the question of
+  extracting the model from the Go code. Step 1 wrote it by hand, so a change
+  to `packet.go` or `process.go` can leave it stale, and only the vector
+  check would notice.
 - Is the split-key PRF combiner with HMAC proven in the QROM, or only
   classically? If only classically, is an X-Wing-style hash combiner the
   better choice?

@@ -2,7 +2,7 @@
 title: The filler
 type: concept
 updated: 2026-12-05
-sources: [packet.go, process.go, packet_test.go]
+sources: [packet.go, process.go, packet_test.go, docs/formal/lean/PqSphinx/Filler.lean, docs/formal/lean/README.md]
 ---
 
 # The filler
@@ -102,3 +102,17 @@ No test inspects the filler directly. If it were wrong by one byte, the final
 hop's HMAC would fail, and for a multi-hop route so would the end-to-end walk.
 `TestEndToEnd`, `TestRandomRoutes` and `TestVectors` all exercise it, the
 property test with random frame sizes.
+
+The filler is also proven correct, over a hand-written Lean model of
+`generateFiller`, the wrap loop and the forwarding branch of `Process`
+([Lean model](../../formal/lean/README.md), property P2). The proof rests on
+one invariant: at every hop, the routing info that hop receives ends in the
+filler of the hops before it, as `generateFiller` would compute it after
+that many iterations. A forwarding hop drops its frame from the front and
+appends its own keystream at the back, and the invariant says the next
+hop's routing info already holds exactly that keystream there. The theorem
+holds for any keystream and any frame lengths that fit in R, and it needs
+nothing of the frame parser. The model also reproduces the filler of all
+three routes in `testdata/vectors.json`. It is a transcription, not an
+extraction, so it shows the algorithm is right and the vectors show the Go
+agrees on those routes.

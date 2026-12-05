@@ -2,14 +2,18 @@
 title: Security properties
 type: concept
 updated: 2026-12-05
-sources: [packet.go, process.go, failure.go, kem/kem.go, kem/hybrid.go, kem/dhkem.go, packet_test.go, failure_test.go, kem/kem_test.go, docs/raw/2026-12-05-eprint-papers.md, docs/raw/2026-12-05-owner-direction.md]
+sources: [docs/formal/lean/README.md, packet.go, process.go, failure.go, kem/kem.go, kem/hybrid.go, kem/dhkem.go, packet_test.go, failure_test.go, kem/kem_test.go, docs/raw/2026-12-05-eprint-papers.md, docs/raw/2026-12-05-owner-direction.md]
 ---
 
 # Security properties
 
 What the format is meant to guarantee, and for each property how much support
 it has today. There are three levels: argued in prose, tested, and formally
-proven. As of 2026-12-05 nothing is at the third level. The
+proven. As of 2026-12-05 only correctness has a proof, and it is functional:
+the round trip, the filler and parser safety (P1 to P3 of the plan) are
+proven in Lean over a hand-written model of the packet algebra
+([Lean model](../../formal/lean/README.md)). No security property is at the
+third level. The
 [formal plan](../../formal/plan.md) describes how to get there, following the
 owner's direction to use tools such as Lean, P, PlusCal and ProVerif
 ([owner direction](../sources/owner-direction.md)).
@@ -29,7 +33,7 @@ the ways listed on the [KEM Sphinx](kem-sphinx.md) page.
 
 | Property | Meaning | Status |
 |---|---|---|
-| Correctness | Every hop of an honestly built packet recovers its payload, and only the last is told it is final | Tested |
+| Correctness | Every hop of an honestly built packet recovers its payload, and only the last is told it is final | Tested. Proven in Lean over a model |
 | Integrity | A hop releases no routing data from a modified packet | Tested for single-bit changes, argued in general |
 | Context binding | A packet is rejected under different associated data, at a different hop, or relabelled as another version | Tested |
 | Replay detection | A hop can recognize a packet it has processed | Tested, given a correct log |
@@ -44,7 +48,12 @@ the ways listed on the [KEM Sphinx](kem-sphinx.md) page.
 
 **Correctness.** `TestEndToEnd` covers all eight schemes at 1, 2, 5 and 20
 hops. `TestRandomRoutes` is a property test over random hop counts and
-payload lengths. `TestVectors` pins the bytes.
+payload lengths. `TestVectors` pins the bytes. The Lean model proves the
+round trip for every route that fits, any keystream and any HMAC, assuming
+no forwarding hop's HMAC is all zero; a zero `next_hmac` marks the final
+hop, so such a tag would end the route early, with probability `2^-256` per
+hop for HMAC-SHA256. The model is a hand transcription of the Go code, and
+it reproduces the three committed vectors.
 
 **Integrity.** `TestTamperingIsDetected` flips one bit at every thirteenth
 byte of a packet and at its last byte, at the first hop and at a later hop,
@@ -57,8 +66,9 @@ derive, which in turn rests on the KEM.
 
 After authentication the only untrusted input left is the frame, which a
 malicious sender controls. `TestMalformedFrames` and `TestSmallRoutingInfo`
-check the parser's bounds, and `FuzzFrame` feeds it arbitrary authenticated
-plaintext at the smallest routing-info sizes `Params.Validate` allows,
+check the parser's bounds, the Lean model proves that a parse which
+succeeds names only bytes inside the routing info (P3), and `FuzzFrame`
+feeds it arbitrary authenticated plaintext at the smallest routing-info sizes `Params.Validate` allows,
 requiring that it never panics and fails only with `ErrFrame`.
 `Process` calls `Validate` itself, so a parameter set below the 41-byte
 floor is `ErrParams` and never reaches the parser.

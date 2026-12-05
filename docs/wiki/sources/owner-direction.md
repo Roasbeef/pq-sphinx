@@ -23,7 +23,7 @@ verified technical claims.
 | Kaiburr gives additional breathing room | Size records and tables for [Kaiburr](../schemes/kaiburr.md). No implementation yet |
 | Look at secp384k1 to keep the hybrid alive | [DHKEM-secp384k1](../schemes/dhkem.md) and two [hybrids](../schemes/hybrids.md) |
 | An RFC-like specification to replace the onion routing BOLT | The [specification draft](../../spec/pq-onion-routing.md) |
-| Use formal systems to prove the scheme secure | The [formal plan](../../formal/plan.md). Nothing proven yet |
+| Use formal systems to prove the scheme secure | The [formal plan](../../formal/plan.md). Its first step, the [Lean model](../../formal/lean/README.md), proves the packet algebra correct. Nothing about security is proven yet |
 | Use arch-doc for documentation | The [architecture document](../../architecture.md) |
 
 ## The claim that needs a source

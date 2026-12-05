@@ -2,7 +2,7 @@
 title: Code map
 type: implementation
 updated: 2026-12-05
-sources: [params.go, crypto.go, packet.go, process.go, failure.go, kem/kem.go, kem/mlkem.go, kem/dhkem.go, kem/hybrid.go, kem/sizes.go, cmd/onionsize/main.go, go.mod]
+sources: [params.go, crypto.go, packet.go, process.go, failure.go, kem/kem.go, kem/mlkem.go, kem/dhkem.go, kem/hybrid.go, kem/sizes.go, cmd/onionsize/main.go, go.mod, docs/formal/lean/gen/main.go]
 ---
 
 # Code map
@@ -58,6 +58,15 @@ One file, `main.go`. It prints the two markdown tables on the
 columns, the per-hop size against a 65-byte legacy hop and against a
 132-byte TLV hop. It has no flags and no tests. Its three constants are today's onion size (1,366), the non-onion part
 of `update_add_htlc` (84) and the message limit (65,535).
+
+## Command `docs/formal/lean/gen`
+
+One file, `main.go`. It writes `docs/formal/lean/PqSphinxVectors/Data.lean`
+from `testdata/vectors.json`: each hop's payload and packet fields, and the
+hop's ChaCha20 `rho` keystream as far as the [Lean model](../../formal/lean/README.md)
+reads it, derived from the recorded shared secret by re-implementing
+`deriveKey`. `make lean-vectors` runs it, and `make lean` checks that its
+output is current. It imports nothing from this module.
 
 ## Tests and data
 

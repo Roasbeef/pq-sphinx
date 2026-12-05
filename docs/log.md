@@ -202,3 +202,25 @@ branch, the combiner issue), a goose and Perennial spike as a new item
 after the Lean model, and the working conventions the owner has set.
 formal/plan had its status line corrected. No model of the protocol has
 been run in any of these tools.
+## [2026-12-05] change | Lean model of the packet algebra
+
+Did step 1 of the formal plan. Added `docs/formal/lean/`, a lake project
+with a hand-written model of `generateFiller`, the wrap loop of `NewPacket`
+and the forwarding branch of `Process`, over arbitrary keystreams and an
+opaque per-hop HMAC. P1 (round trip), P2 (filler) and P3 (parser safety)
+are proven with no `sorry`; `#print axioms` lists only `propext`,
+`Classical.choice` and `Quot.sound`. The BigSize prefix is abstracted as a
+codec law, and the BigSize codec is proven to satisfy it. The model
+reproduces every packet of the three routes in `testdata/vectors.json`,
+with each hop's HMAC taken from its packet and the padding recovered from
+the final hop. Deleting either bounds check in `peel` breaks P3, a
+filler offset mutation breaks P2, and corrupting a recorded byte fails the
+vector check; all three were tried. Added `make lean` and `make
+lean-vectors`, outside `make check`. Updated formal/plan, next, index,
+overview, concepts/filler, concepts/security-properties,
+implementation/code-map and sources/owner-direction. One finding: P1 needs
+the tag of each packet the wrap builds, after the first hop's, to be
+nonzero, since a zero `next_hmac` ends the route; the pages now say so. An
+independent review found no divergence from the Go; it led to narrowing
+that hypothesis from every MAC input to the built packet's tags, and to a
+lemma tying `peel`'s bounds check to the Go check under BigSize.

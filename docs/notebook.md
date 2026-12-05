@@ -121,3 +121,40 @@ second as a side effect of Lightning keeping payloads in the routing block.
 
 Camenisch and Lysyanskaya 2005 and Appendix E of the 2020 paper were not
 read first-hand. No model exists.
+
+---
+
+## 2026-12-05: Lean model of the packet algebra
+
+### Going in
+
+The plan expected P2 to be the hard proof, because the filler is where the
+variable frame lengths and the missing final ciphertext meet, and expected
+to need the frame parser for it.
+
+### What happened
+
+P2 turned out to need no parser at all. The whole argument is one
+invariant: the routing info hop `i` receives ends in the filler of hops
+`0..i-1`. It goes through by induction from the final hop backwards, with
+XOR cancellation as the only algebra, and the forwarding step follows from
+it. The parser enters only in P1, through one codec law.
+
+Writing P1 surfaced a hypothesis the tests never state: every forwarding
+hop's HMAC must be nonzero, since `Process` treats a zero `next_hmac` as
+the end of the route. The chance is `2^-256` per hop, so it is not a bug,
+but it is an assumption of correctness and is now written down.
+
+The model checks out against all three committed vectors with the real
+ChaCha20 streams, but two inputs come from the vectors rather than being
+computed: the HMAC, which the model treats as opaque, and the padding,
+which comes from a SHAKE-256 stream the model does not reproduce. Hops
+before the last are computed in full.
+
+Core Lean 4.36 with `omega` was enough; Mathlib was not needed. The `set`
+and `conv_lhs` tactics are Mathlib's and are not available.
+
+### Not done
+
+The model is not extracted from the Go code, and the failure path is not
+modelled.
