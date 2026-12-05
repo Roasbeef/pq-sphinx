@@ -121,3 +121,45 @@ Nothing is committed or pushed without the owner asking.
 6. Update the spec, architecture, ADRs and wiki that the change touched,
    and add a `docs/log.md` entry.
 7. Rewrite `docs/next.md`.
+
+## 7. Proof tools on the development machine
+
+Installed 2026-12-05. Each was run once on a trivial input to confirm that
+it accepts a true statement and, where that is quick to show, rejects a
+false one. None has been run on a model of this protocol.
+
+| Tool | Version | How to run it | Checked by |
+|---|---|---|---|
+| Lean 4 | toolchains 4.24.0 through 4.36.0 under elan, no default set | `lake build` in a project with a `lean-toolchain` file | Not checked here; the Lean model's own build is the check. |
+| ProVerif | 2.05 | `opam exec --switch pq-formal -- proverif model.pv` | A secret sent in clear is reported as known to the attacker. |
+| Tamarin | 1.12.0, with maude from the same tap | `tamarin-prover --prove model.spthy` | An exists-trace lemma for a leaked fresh value verifies. |
+| EasyCrypt | built from the upstream repository's default branch on that date | `opam exec --switch pq-formal -- easycrypt compile file.ec` | Commutativity of integer addition compiles with exit 0; `x = x + 1` exits 1. |
+| TLC | 2.19, from `tla2tools.jar` of the TLA+ release v1.7.4 | `/opt/homebrew/opt/openjdk/bin/java -cp ~/.local/share/tlaplus/tla2tools.jar tlc2.TLC Spec` | A four-state counter with an invariant model checks. |
+
+Where things live and why:
+
+- ProVerif and EasyCrypt are in an opam switch named `pq-formal`, created
+  for this project so the machine's default OCaml switch is untouched. Use
+  `opam exec --switch pq-formal --` or `eval $(opam env --switch=pq-formal)`.
+- EasyCrypt's provers are Alt-Ergo 2.4.3 (in the switch) and Z3 5.4.2 (from
+  Homebrew), registered by `easycrypt why3config` in
+  `~/.config/easycrypt/why3.conf`. Why3 reports that Z3 version, and some
+  Alt-Ergo configurations, as not recognized. The smoke test passed anyway.
+  If an `smt` call fails where it should not, suspect the prover versions
+  before the proof, and pin Z3 to a version in Why3's known list.
+- Tamarin comes from the `tamarin-prover/tap` Homebrew tap. Homebrew treats
+  that tap as untrusted, and the owner approved trusting exactly three
+  formulae from it: `tamarin-prover`, `maude` and `libbuddy`. The tap as a
+  whole is not trusted.
+- The system Java is version 8, which is too old for current TLA+ tools.
+  Homebrew's `openjdk` is installed but not linked into the path, hence the
+  full path in the table.
+- ProVerif's opam package needs GTK 2 for its interactive viewer, so
+  Homebrew's `gtk+` and `expat` were installed for it.
+- CryptoVerif is not installed. The plan names it as an alternative to
+  EasyCrypt for the combiner proof; install it only if that route is chosen.
+
+Hazard: the first attempt to install ProVerif stopped at an opam prompt
+about system packages and reported exit 0 through the shell pipeline. Read
+the install log for the line that says the package was installed; do not
+trust the exit status of a chained opam command.

@@ -1,8 +1,10 @@
 # Formal verification plan
 
-Status: plan only, 2026-12-05. No model or proof has been written. Lean 4 is
-installed on the development machine; ProVerif, Tamarin, CryptoVerif,
-EasyCrypt and TLC are not.
+Status: plan only, 2026-12-05. No model or proof has been written on
+`main`; a Lean model of step 1 is in progress on the branch
+`lean-packet-algebra`. Lean 4, ProVerif, Tamarin, EasyCrypt and TLC are
+installed on the development machine; `docs/execution.md` section 7 says
+where and how to run each. CryptoVerif is not installed.
 
 This document says which properties of the [KEM Sphinx
 specification](../spec/pq-onion-routing.md) are worth proving, which tool

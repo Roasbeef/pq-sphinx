@@ -81,6 +81,16 @@ These are the owner's calls. Nothing in the code presumes an answer.
   combiner. Depends on the QROM question in the formal plan. Tracked in
   <https://github.com/Roasbeef/pq-sphinx/issues/1>.
 
+## In flight
+
+Check these before starting anything, since another session may hold them.
+
+- **Lean packet algebra**, branch `lean-packet-algebra`, `docs/formal/lean/`.
+  Started 2026-12-05. Target: the filler theorem (P2) first, then the round
+  trip (P1) and parser bounds (P3).
+- **Combiner decision**, <https://github.com/Roasbeef/pq-sphinx/issues/1>.
+  Open, nobody working on it.
+
 ## Next, in order
 
 1. **Kaiburr in Go.** Write a rank-generic ML-KEM (`k` as a parameter,
@@ -93,21 +103,50 @@ These are the owner's calls. Nothing in the code presumes an answer.
    `kem.All`, and the size-only entries in `kem/sizes.go` go away.
 2. **Lean model of the packet algebra.** Step 1 of the formal plan: `wrap`,
    `peel` and `filler` over an abstract keystream, with the round-trip,
-   filler and bounds theorems. Exit: `lake build` with no `sorry`.
-3. **Benchmarks.** `NewPacket` and `Process` per scheme, against
+   filler and bounds theorems. Exit: `lake build` with no `sorry`. In
+   progress as of 2026-12-05 on the branch `lean-packet-algebra`, under
+   `docs/formal/lean/`; nothing from it is on `main` yet, so check that
+   branch before starting over. The model is to be written as plain pure
+   functions so that it can later be the specification for the next item.
+3. **Goose and Perennial spike.** Perennial
+   (<https://github.com/mit-pdos/perennial>) is now Lean 4 on iris-lean,
+   with goose in the same repository translating Go source into a Lean
+   model. That would let P1 to P3 be proved of the Go code itself and not
+   of a transcription, and a proved triple for `Process` rules out panics.
+   Nothing has been tried. Start by running goose on `generateFiller`
+   alone, which is one small pure function, to learn whether goose accepts
+   this code. Perennial pins `leanprover/lean4:v4.36.0`, which is among the
+   toolchains installed here. Its README says it has a crash semantics and
+   a crash adequacy theorem but no crash program logic yet, which bears on
+   the replay-log item below. All of this is from the README as read on
+   2026-12-05.
+4. **Benchmarks.** `NewPacket` and `Process` per scheme, against
    lightning-onion on the same machine. The spec makes no performance claim
    yet because nothing has been measured.
-4. **Route blinding.** Design note first. Blinded paths use the blinding
+5. **Route blinding.** Design note first. Blinded paths use the blinding
    this format removes, so this is new design and not a port.
-5. **Suite registry.** Once the owner picks: version bytes in the spec, a
+6. **Suite registry.** Once the owner picks: version bytes in the spec, a
    `Suite` table in the code, vectors regenerated.
-6. **ProVerif model.** Step 2 of the formal plan, built to the requirements
+7. **ProVerif model.** Step 2 of the formal plan, built to the requirements
    table in its security-model section so that step 3 can extend it.
-   ProVerif is not installed on the development machine. Before step 4 is
+   ProVerif and Tamarin are both installed (see
+   [execution.md](execution.md), section 7); the plan says to pick one after
+   the first hop model works. Before step 4 is
    scoped, read Camenisch and Lysyanskaya 2005 and Appendix E of Kuhn, Beck
    and Strufe first-hand; the plan currently has both second-hand.
-7. **Persistent replay log** with pruning, when there is an integration
+8. **Persistent replay log** with pruning, when there is an integration
    target.
+
+## Working conventions the owner has set
+
+- Subagents run on Sonnet or Opus as the work needs, not on the top tier by
+  default.
+- Installing proof tools on the development machine is fine. Changing a
+  trust or security setting (a Homebrew tap, for instance) is asked about
+  first, each time.
+- The GitHub repository stays private until the owner says otherwise.
+- This file is kept current as work lands, since the next reader may be a
+  different agent with none of this session's context.
 
 ## Known weaknesses
 

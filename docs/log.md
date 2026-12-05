@@ -191,3 +191,14 @@ confirms the reading above and names no paper or algorithm. The source
 page, open-questions, schemes/dhkem, index and next now say that the
 motivation is a rumor with a citation, and that the three papers are not
 known to be related to it.
+
+## [2026-12-05] change | Proof tools installed, handoff brought current
+
+ProVerif 2.05, Tamarin 1.12.0, EasyCrypt and TLC 2.19 were installed on the
+development machine and each run once on a trivial input. execution.md has
+a new section 7 with versions, commands, where each lives and what was
+checked. next.md gained an "In flight" section (the Lean model on its
+branch, the combiner issue), a goose and Perennial spike as a new item
+after the Lean model, and the working conventions the owner has set.
+formal/plan had its status line corrected. No model of the protocol has
+been run in any of these tools.
