@@ -1,8 +1,9 @@
 # Current handoff
 
-Written 2026-12-05 against the working tree, before the repository's first
-commit. Nothing is committed or pushed. Every claim below was checked
-against the tree on that date; re-baseline it, do not carry it forward.
+Written 2026-12-05 against the tree at the repository's first commits,
+which are pushed to `main` at <https://github.com/Roasbeef/pq-sphinx>. Every
+claim below was checked against the tree on that date; re-baseline it, do
+not carry it forward.
 
 ## Where it is
 
