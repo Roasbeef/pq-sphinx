@@ -118,4 +118,14 @@ theorem bigSize_lawful : bigSize.Lawful := by
       · have hm : v % 18446744073709551616 = v := Nat.mod_eq_of_lt (by omega)
         simp [h1, h2, h3, hm, bigSizeDec, List.take_left', beNat_beBytes, bigSizeLen]
 
+/-- BigSize never consumes more than 9 bytes. -/
+theorem bigSizeDec_consumed_le (l : Bytes) (v k : Nat)
+    (h : bigSizeDec l = some (v, k)) : k ≤ 9 := by
+  cases l with
+  | nil => simp [bigSizeDec] at h
+  | cons b t =>
+    simp only [bigSizeDec] at h
+    split at h <;> (try split at h) <;> (try split at h) <;>
+      (try split at h) <;> simp at h <;> omega
+
 end PqSphinx

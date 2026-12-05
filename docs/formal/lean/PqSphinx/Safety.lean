@@ -72,3 +72,16 @@ theorem peel_safe (ks : Keystream) (mac : Bytes → Bytes → Bytes) (p : Packet
     simp only [List.length_take, List.length_drop, length_xorKs, hri,
       List.length_append, length_zeros, true_and]
     refine ⟨by omega, by omega, by omega, by omega, by omega, hnz⟩
+
+/-- `peel`'s bounds check is the Go check. `Process` tests
+`payloadLen > riSize-lenSize-HMACSize` in unsigned arithmetic, which is
+meaningful only if the subtraction does not wrap. Under BigSize the prefix is
+at most 9 bytes, and `Params.Validate` requires `R ≥ 9 + H` (41 bytes), so the
+subtraction cannot wrap and the two checks reject exactly the same lengths. -/
+theorem boundsCheck_eq_go (l : Bytes) (len k R H : Nat)
+    (hdec : bigSizeDec l = some (len, k)) (hR : 9 + H ≤ R) :
+    k + H ≤ R ∧ (R < k + len + H ↔ R - k - H < len) := by
+  have := bigSizeDec_consumed_le l len k hdec
+  omega
+
+end PqSphinx

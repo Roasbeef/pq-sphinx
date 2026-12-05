@@ -10,12 +10,16 @@ payload alone at the final hop. `deliver_wrap` chains them over a whole route.
 `forwardThrough_wrap` is P2 restated through `peel`: after every forwarding
 hop, the routing info the final hop holds ends in the origin's filler.
 
-Beyond `WellSized`, these need two assumptions, each stated where it is used:
+Beyond `WellSized`, these need three assumptions, each stated where it is
+used:
 
-* A forwarding hop's MAC is never all zero. `Process` treats a zero
-  `next_hmac` as the end of the route, so a real HMAC that happened to be zero
-  would end the route early. For HMAC-SHA256 this has probability `2^-256` per
-  hop; the model makes it a hypothesis instead of hiding it.
+* Every tag the wrap embeds as a `next_hmac` is nonzero (`TagsNonzero`).
+  `Process` treats a zero `next_hmac` as the end of the route, so a forwarding
+  hop whose HMAC over this packet came out zero would end the route early. The
+  hypothesis is about the tags of the one packet built, not about the MAC on
+  every input, so it is the event a probability argument covers: for
+  HMAC-SHA256 under an unknown key, about `2^-256` per forwarding hop. The
+  first hop's tag is never parsed as a `next_hmac` and is not constrained.
 * `R < 2^64`, so every payload length is in the range the length prefix
   encodes.
 * The length codec is lawful (`LenCodec.Lawful`). `bigSize_lawful` discharges
@@ -49,13 +53,26 @@ private theorem parse_frame (hc : g.codec.Lawful) (h : Hop) (m c rest : Bytes)
   · rw [drop_len_add, List.drop_left, List.take_left' hm]
   · rw [Nat.add_assoc, drop_len_add, ← hm, drop_len_add]; simp
 
+/-- Every tag the wrap embeds as a `next_hmac` along the route from `h` on is
+nonzero: the HMAC of the packet built for each hop after `h`. -/
+def TagsNonzero (φ pad : Bytes) : Hop → List Hop → Prop
+  | _, [] => True
+  | _, h' :: rest =>
+    (wrapAux g φ pad h' rest).hmac ≠ zeros g.H ∧ TagsNonzero φ pad h' rest
+
+/-- `TagsNonzero` for the packet `wrap` builds from a whole route. -/
+def WrapTagsNonzero (pad : Bytes) : List Hop → Prop
+  | [] => True
+  | h :: rest => TagsNonzero g (filler g (h :: rest).dropLast) pad h rest
+
 /-- **P1, forwarding hop.** The packet the wrap built for hop `h`, which `h'`
 follows, peels into `h`'s payload and exactly the packet the wrap built for
 `h'`. -/
 theorem peel_wrapAux_forward (pad : Bytes) (hpad : pad.length = g.R) (φ : Bytes)
     (pre : List Hop) (h h' : Hop) (rest : List Hop)
     (w : WellSized g (h :: h' :: rest))
-    (hnz : ∀ c r, h'.mac c r ≠ zeros g.H) (hR : g.R < 2 ^ 64) (hc : g.codec.Lawful)
+    (hnz : (wrapAux g φ pad h' rest).hmac ≠ zeros g.H) (hR : g.R < 2 ^ 64)
+    (hc : g.codec.Lawful)
     (hfit : prefLen g pre + routeLen g (h :: h' :: rest) ≤ g.R)
     (hφ : φ = filler g (pre ++ (h :: h' :: rest).dropLast)) :
     peel g h.ks h.mac (wrapAux g φ pad h (h' :: rest)) =
@@ -90,8 +107,7 @@ theorem peel_wrapAux_forward (pad : Bytes) (hpad : pad.length = g.R) (φ : Bytes
   rw [hct'] at hcs
   have hfe : (g.codec.enc h.payload.length).length + h.payload.length + g.H + g.C =
       frameLen g h false := by simp [frameLen]
-  have hnz' : (wrapAux g φ pad h' rest).hmac ≠ zeros g.H := by
-    rw [hmac_wrapAux]; exact hnz _ _
+  have hnz' := hnz
   have hfwd := fwdRi_wrapAux g pad hpad φ pre h h' rest w hfit hφ
   simp only [fwdRi] at hfwd
   have hpct := ct_wrapAux g φ pad h (h' :: rest)
@@ -167,7 +183,7 @@ theorem deliver_wrapAux (pad : Bytes) (hpad : pad.length = g.R) (φ : Bytes)
     (hR : g.R < 2 ^ 64) (hc : g.codec.Lawful) :
     ∀ (rest pre : List Hop) (h : Hop),
       WellSized g (h :: rest) →
-      (∀ x ∈ h :: rest, ∀ c r, x.mac c r ≠ zeros g.H) →
+      TagsNonzero g φ pad h rest →
       prefLen g pre + routeLen g (h :: rest) ≤ g.R →
       φ = filler g (pre ++ (h :: rest).dropLast) →
       deliver g (wrapAux g φ pad h rest) (h :: rest) = some ((h :: rest).map (·.payload)) := by
@@ -183,16 +199,14 @@ theorem deliver_wrapAux (pad : Bytes) (hpad : pad.length = g.R) (φ : Bytes)
       simp only [routeLen] at hfit; simp; omega
     have hφ' : φ = filler g ((pre ++ [h]) ++ (h' :: rest).dropLast) := by
       rw [hφ, List.dropLast_cons_cons]; simp
-    have hnz' : ∀ x ∈ h' :: rest, ∀ c r, x.mac c r ≠ zeros g.H :=
-      fun x hx => hnz x (List.mem_cons_of_mem _ hx)
     rw [deliver_forward g (peel_wrapAux_forward g pad hpad φ pre h h' rest w
-      (hnz h' (by simp)) hR hc hfit hφ), ih (pre ++ [h]) h' w.tail hnz' hfit' hφ']
+      hnz.1 hR hc hfit hφ), ih (pre ++ [h]) h' w.tail hnz.2 hfit' hφ']
     rfl
 
 /-- **P1** from the top: the packet `wrap` returns delivers every payload of
 the route, in order. -/
 theorem deliver_wrap (pad : Bytes) (hs : List Hop) (p : Packet)
-    (w : WellSized g hs) (hnz : ∀ x ∈ hs, ∀ c r, x.mac c r ≠ zeros g.H)
+    (w : WellSized g hs) (hnz : WrapTagsNonzero g pad hs)
     (hR : g.R < 2 ^ 64) (hc : g.codec.Lawful) (hp : wrap g pad hs = some p) :
     deliver g p hs = some (hs.map (·.payload)) := by
   match hs, w, hnz, hp with
@@ -213,7 +227,7 @@ theorem forwardThrough_wrapAux (pad : Bytes) (hpad : pad.length = g.R) (φ : Byt
     (hR : g.R < 2 ^ 64) (hc : g.codec.Lawful) :
     ∀ (rest pre : List Hop) (h : Hop),
       WellSized g (h :: rest) →
-      (∀ x ∈ h :: rest, ∀ c r, x.mac c r ≠ zeros g.H) →
+      TagsNonzero g φ pad h rest →
       prefLen g pre + routeLen g (h :: rest) ≤ g.R →
       φ = filler g (pre ++ (h :: rest).dropLast) →
       forwardThrough g (wrapAux g φ pad h rest) (h :: rest).dropLast =
@@ -227,18 +241,16 @@ theorem forwardThrough_wrapAux (pad : Bytes) (hpad : pad.length = g.R) (φ : Byt
       simp only [routeLen] at hfit; simp; omega
     have hφ' : φ = filler g ((pre ++ [h]) ++ (h' :: rest).dropLast) := by
       rw [hφ, List.dropLast_cons_cons]; simp
-    have hnz' : ∀ x ∈ h' :: rest, ∀ c r, x.mac c r ≠ zeros g.H :=
-      fun x hx => hnz x (List.mem_cons_of_mem _ hx)
     rw [List.dropLast_cons_cons, List.getLast_cons_cons]
     simp only [forwardThrough, peel_wrapAux_forward g pad hpad φ pre h h' rest w
-      (hnz h' (by simp)) hR hc hfit hφ]
-    exact ih (pre ++ [h]) h' w.tail hnz' hfit' hφ'
+      hnz.1 hR hc hfit hφ]
+    exact ih (pre ++ [h]) h' w.tail hnz.2 hfit' hφ'
 
 /-- **P2 through `peel`.** After the `n - 1` forwarding hops of a route the wrap
 accepts have peeled it, the routing info that comes out ends in exactly the
 filler the origin computed. -/
 theorem forwardThrough_wrap (pad : Bytes) (hs : List Hop) (p : Packet)
-    (w : WellSized g hs) (hnz : ∀ x ∈ hs, ∀ c r, x.mac c r ≠ zeros g.H)
+    (w : WellSized g hs) (hnz : WrapTagsNonzero g pad hs)
     (hR : g.R < 2 ^ 64) (hc : g.codec.Lawful) (hp : wrap g pad hs = some p) :
     ∃ q, forwardThrough g p hs.dropLast = some q ∧
       q.ri.drop (g.R - (filler g hs.dropLast).length) = filler g hs.dropLast := by

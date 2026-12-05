@@ -19,6 +19,14 @@ strong as that allows:
   makes the padding region of the final hop's routing info agree by
   construction. Everything else is computed: the final frame, the filler, and
   every byte of every earlier hop's routing info.
+
+Two more limits follow from the data. Each built packet's own `ct` and `hmac`
+fields come from the recorded hop, so in `wrapMatches` and `everyHopMatches`
+they agree by construction; what is tested there is each routing info, with
+the next ciphertext and next HMAC inside its frames. And every payload in the
+vectors is under 253 bytes, so only the one-byte BigSize form is exercised
+against the Go; the longer forms are covered by `bigSize_lawful` alone. The
+single-hop route has an empty filler, so `fillerMatches` is trivial for it.
 -/
 
 namespace PqSphinx.Vectors
