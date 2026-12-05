@@ -1,0 +1,20 @@
+# Architecture decision records
+
+One file per decision whose consequences outlive the change that made it,
+numbered in the order the decisions were taken. Numbers are append-only. An
+ADR is amended by a dated addendum inside it, never by a silent edit and
+never by renumbering.
+
+Each record has four parts: the context that forced a choice, the decision,
+what follows from it, and what was considered and not done.
+
+## Index
+
+- [001](001-kem-is-a-parameter.md): the packet code is written against a
+  KEM interface with deterministic, seed-driven operations.
+- [002](002-ciphertext-in-the-frame.md): each hop's ciphertext rides in the
+  previous hop's frame, and the final frame omits it.
+- [003](003-bolt4-conventions-kept.md): keep BOLT 4's ciphers, labels and
+  payload placement; drop Stainton's separate SPRP payload.
+- [004](004-hybrid-combiner.md): hybrids use the split-key PRF combiner and
+  a hashed-ElGamal DHKEM.
