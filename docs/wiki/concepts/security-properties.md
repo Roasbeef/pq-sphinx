@@ -1,0 +1,139 @@
+---
+title: Security properties
+type: concept
+updated: 2026-12-05
+sources: [packet.go, process.go, failure.go, kem/kem.go, kem/hybrid.go, kem/dhkem.go, packet_test.go, failure_test.go, kem/kem_test.go, docs/raw/2026-12-05-eprint-papers.md, docs/raw/2026-12-05-owner-direction.md]
+---
+
+# Security properties
+
+What the format is meant to guarantee, and for each property how much support
+it has today. There are three levels: argued in prose, tested, and formally
+proven. As of 2026-12-05 nothing is at the third level. The
+[formal plan](../../formal/plan.md) describes how to get there, following the
+owner's direction to use tools such as Lean, P, PlusCal and ProVerif
+([owner direction](../sources/owner-direction.md)).
+
+## No proof to inherit
+
+It would be convenient to cite a proof of KEM Sphinx. There is none in the
+source. Section 6 of Stainton's paper, "Security Evaluation", reads in full:
+"Proof of equivalence to the classical Sphinx goes here." Appendix II has
+three headings, for Verifpal, ProVerif and Tamarin proofs, with nothing under
+them. See [the source page](../sources/stainton-pq-sphinx.md). The original
+Sphinx paper has a proof, but for a format with blinding and a different
+payload design, and this repo also departs from Stainton's construction in
+the ways listed on the [KEM Sphinx](kem-sphinx.md) page.
+
+## The properties
+
+| Property | Meaning | Status |
+|---|---|---|
+| Correctness | Every hop of an honestly built packet recovers its payload, and only the last is told it is final | Tested |
+| Integrity | A hop releases no routing data from a modified packet | Tested for single-bit changes, argued in general |
+| Context binding | A packet is rejected under different associated data, at a different hop, or relabelled as another version | Tested |
+| Replay detection | A hop can recognize a packet it has processed | Tested, given a correct log |
+| Link unlinkability | An observer of two links cannot match an incoming packet to an outgoing one by content | Argued. One weak test |
+| Route-length hiding | A hop learns nothing about its position or the route length beyond what BOLT 4 leaks | Argued. One test of the padding |
+| Confidentiality of payloads | Only the addressed hop reads its payload | Argued only |
+| Post-quantum security | The above hold against a quantum attacker | Argued, conditional on the KEM |
+| Hybrid robustness | A hybrid holds if either half does | Cited, not checked |
+| Failure attribution | The sender identifies the failing hop, and intermediate hops cannot | Correctness tested, including against BOLT 4's vector. Privacy argued |
+
+## Notes on each
+
+**Correctness.** `TestEndToEnd` covers all eight schemes at 1, 2, 5 and 20
+hops. `TestRandomRoutes` is a property test over random hop counts and
+payload lengths. `TestVectors` pins the bytes.
+
+**Integrity.** `TestTamperingIsDetected` flips one bit at every thirteenth
+byte of a packet and at its last byte, at the first hop and at a later hop,
+under ML-KEM-768 and a hybrid. Every flip is rejected with `ErrHMAC` (or
+`ErrVersion` for byte zero, which `DecodePacket` refuses). `FuzzProcess`
+asserts the same for arbitrary input. The HMAC covers the version byte, the
+ciphertext, the routing info and the associated data. The general claim
+rests on HMAC-SHA256 being a secure MAC under a key the attacker cannot
+derive, which in turn rests on the KEM.
+
+After authentication the only untrusted input left is the frame, which a
+malicious sender controls. `TestMalformedFrames` and `TestSmallRoutingInfo`
+check the parser's bounds, and `FuzzFrame` feeds it arbitrary authenticated
+plaintext at the smallest routing-info sizes `Params.Validate` allows,
+requiring that it never panics and fails only with `ErrFrame`.
+`Process` calls `Validate` itself, so a parameter set below the 41-byte
+floor is `ErrParams` and never reaches the parser.
+
+**Context binding.** The same test processes the right packet with other
+associated data and with another hop's key, and both are `ErrHMAC`. It also
+relabels the packet as another version and processes it under parameters
+that name that version with the same key, which is `ErrHMAC` because the
+version byte is under the HMAC. A private key from another scheme is not a
+forgery but a caller error, and `Process` returns `kem.ErrKeyType` for it.
+Only `kem.ErrCiphertext` is folded into `ErrHMAC`.
+
+**The KEM requirement.** The `kem.Scheme` contract asks for IND-CCA2. The
+reason is concrete: a hop decapsulates whatever ciphertext it is sent and
+reveals through accept or reject whether the derived HMAC key was right. That
+is a decapsulation oracle of a limited kind. ML-KEM is designed for it. For
+the [DHKEM](../schemes/dhkem.md) adapter the claim is unproven here.
+
+**Link unlinkability.** The outgoing packet's ciphertext was encapsulated
+independently of the incoming one, and until the hop decrypts, it sits inside
+the routing info under that hop's keystream. The outgoing routing info is the
+incoming one with a layer of ChaCha20 removed and shifted. The outgoing HMAC
+was likewise inside the encrypted frame. `TestForwardedPacketsShareNothing`
+checks that no 16-byte window survives at the same or the shifted offset.
+That test would catch a bug that forwarded bytes in the clear. It is not
+evidence of indistinguishability.
+
+**Route-length hiding.** The packet has the same length at every hop. Unused
+space starts as random bytes ([filler](filler.md)), and
+`TestPaddingIsRandom` checks that what the final hop of a one-hop route sees
+after its frame differs between two senders' random sources and is not all
+zero. That rules out a constant. It is not a test of indistinguishability.
+The final hop learns it is final. As in BOLT 4, a hop may infer bounds from the size of its own
+frame relative to R. Whether the conditional `next_ciphertext`, which makes
+the final frame C bytes shorter than a forwarding frame, leaks anything
+beyond "I am final" has not been analyzed.
+
+On the failure path, `DecryptError` strips one layer per route hop, so the
+time it takes at the sender reveals the route length. BOLT 4 recommends a
+fixed 27 iterations to hide that, which is not implemented. See
+[failure messages](failure-messages.md).
+
+**Failure attribution.** `TestFailureMatchesBOLT4` reproduces BOLT 4's
+"Returning Errors" vector byte for byte, with its attribution data left
+out. `TestMalformedFailureIsAttributed` checks that a hop whose HMAC
+verifies over a failure with an overrunning length field is still named,
+alongside `ErrFailureSize`. `attribution_data` is not implemented.
+
+**Post-quantum security.** The symmetric parts are ChaCha20 with 256-bit keys
+and HMAC-SHA256. The public-key part is whatever KEM is plugged in. With
+[ML-KEM](../schemes/ml-kem.md) alone the format has no classical-only
+component. With a [DHKEM](../schemes/dhkem.md) alone it has no post-quantum
+security at all; those schemes exist only as halves of hybrids.
+
+**Hybrid robustness.** See [hybrid KEMs](hybrid-kems.md). The combiner is
+the general split-key PRF form of Giacon, Heuer and Poettering, the paper
+Stainton cites. It is not a byte-for-byte copy of Stainton's Algorithm 16.
+The robustness claim is that paper's theorem as Stainton summarizes it; the
+paper has not been ingested here, and the instantiation with HMAC-SHA256
+has not been reviewed.
+
+## Known gaps
+
+No constant-time analysis has been done. Neither Diffie-Hellman KEM is
+constant time: the secp384k1 scalar multiplication is documented as variable
+time, and the secp256k1 one calls a library ECDH routine that makes no
+constant-time claim. See [DHKEM](../schemes/dhkem.md).
+
+The format's behavior when one KEM key is shared with the BOLT 8 handshake,
+as the Delving post assumes, has not been analyzed.
+
+Denial of service has not been studied. Each incoming packet costs a
+decapsulation before the HMAC can reject it. For ML-KEM that is cheap. The
+[Kaiburr](../schemes/kaiburr.md) paper reports decapsulation at roughly 2.5
+times ML-KEM-1024's cycle count for its smallest set and about 20 times for
+its largest, on one Intel microarchitecture.
+
+Everything else undecided is in [open questions](../open-questions.md).

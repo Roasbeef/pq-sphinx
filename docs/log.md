@@ -1,0 +1,193 @@
+# Log
+
+Append-only. Newest entries at the bottom. Entry headings follow
+`## [YYYY-MM-DD] kind | Title`, with kind one of `ingest`, `query`, `lint`
+or `change`. `grep "^## \[" docs/log.md | tail -5` shows the last five.
+
+## [2026-12-05] ingest | Post Quantum Lightning: Layer by Layer, BOLT 4 section
+
+The owner pasted the onion-layer section of their Delving Bitcoin post. Kept
+verbatim in `docs/raw/`. The rest of the post was read through a fetch
+summary and is cited as such. Reproduced the max-N size table from the code
+(`TestPacketSizesMatchPost`). Flagged two inconsistencies: the "10-20x" text
+against the table's range of about 7 to 25 times, and the 65-byte against
+132-byte hop sizes used in two of the post's tables.
+Pages: sources/delving-pq-lightning, concepts/classical-sphinx-blinding,
+concepts/packet-sizes, concepts/packet-format, open-questions.
+
+## [2026-12-05] ingest | Stainton, Post Quantum Sphinx (ePrint 2023/1960)
+
+Read all 19 pages from the copy the owner attached. The PDF could not be
+copied into `docs/raw/` (not reachable from the shell, and the ePrint server
+refused automated downloads), so a stand-in file records where to get it.
+Recorded that the paper's security section and proof appendix are empty.
+Pages: sources/stainton-pq-sphinx, concepts/kem-sphinx, concepts/hybrid-kems,
+concepts/replay-protection, concepts/security-properties.
+
+## [2026-12-05] ingest | Kaiburr: ML-KEM at (much) higher security (ePrint 2026/2730)
+
+Read pages 1 to 20 of 24 from the copy the owner attached. Same situation
+with the PDF as above. Copied parameters, sizes, security estimates, failure
+bounds and Coffee Lake cycle counts from the paper's tables. Did not read
+pages 21 to 24 (references).
+Pages: sources/kaiburr-paper, schemes/kaiburr, schemes/ml-kem,
+schemes/hybrids, concepts/packet-sizes.
+
+## [2026-12-05] ingest | The secp384k1 repository
+
+Read the README and Go documentation of `Roasbeef/secp384k1` at commit
+`9c16770`. Not copied into `docs/raw/`. Recorded its warnings: no outside
+review, variable-time scalar multiplication, not for real keys.
+Pages: sources/secp384k1-repo, schemes/dhkem, schemes/hybrids.
+
+## [2026-12-05] ingest | BOLT 4 as lightning-onion implements it
+
+Read `sphinx.go` and parts of `crypto.go`, `packetfiller.go` and
+`replaylog.go` in a local checkout of `lightningnetwork/lightning-onion` at
+commit `5435509`. Not copied into `docs/raw/`. The BOLT 4 text itself was not
+read. Tabulated the differences from this repo.
+Pages: sources/bolt4-lightning-onion, concepts/key-schedule, concepts/filler,
+concepts/replay-protection.
+
+## [2026-12-05] ingest | Owner direction for the founding session
+
+Recorded the owner's instructions verbatim in `docs/raw/`. One of them gives
+an "N/3 speedup" in elliptic-curve discrete logs as the reason for the
+secp384k1 hybrids. No source was named. Recorded as stated motivation and
+listed as an open question.
+Pages: sources/owner-direction, open-questions, schemes/kaiburr,
+concepts/kem-interface.
+
+## [2026-12-05] ingest | The LLM wiki gist
+
+Read the gist and saved its text verbatim into `docs/raw/`. Took the wiki's conventions from the owner's
+earlier instantiation in the secp384k1 repository.
+Pages: sources/llm-wiki-gist.
+
+## [2026-12-05] change | Initial implementation
+
+Added the `kem` package (the `Scheme` interface, three ML-KEM sets through
+circl, hashed ElGamal over secp256k1 and secp384k1, three hybrids, and
+size-only Kaiburr records), the root `pqsphinx` package (packet construction,
+per-hop processing, replay tagging, failure messages), the `onionsize`
+command, and three test vectors. `go test -race -count=1 -cover ./...`
+passed with 91.6% coverage on the root package and 90.8% on `kem`. A
+20-second fuzz run of `FuzzProcess` found nothing. Wrote the wiki from the
+code.
+Pages: overview, concepts/packet-format, concepts/filler,
+concepts/key-schedule, concepts/kem-interface, concepts/failure-messages,
+concepts/security-properties, implementation/code-map,
+implementation/testing, implementation/test-vectors.
+
+## [2026-12-05] change | Version under the HMAC, parameter floor, BOLT 4 failure vector
+
+Code. The packet HMAC input became
+`version || kem_ciphertext || routing_info || assocData`, so a packet cannot
+be relabelled as another version at a hop that uses one key for two suites.
+This changed bytes on the wire, and `testdata/vectors.json` was regenerated
+on purpose. `Params.Validate` now requires `RoutingInfoSize >= 9 + HMACSize`
+(41), and `Process` calls `Validate` first, which closed an unsigned
+underflow in the frame bounds check for degenerate sizes. `Process` maps
+only `kem.ErrCiphertext` to `ErrHMAC` and passes other KEM errors through.
+`kem.ErrSeedSize` was renamed `kem.ErrSeed`. In `failure.go`,
+`FailureDataSize` became a minimum for message plus padding, messages up to
+65,535 bytes are allowed, `DecryptError` accepts any packet of at least 36
+bytes, and a hop whose HMAC verifies over an overrunning length field is
+returned with `ErrFailureSize`. `cmd/onionsize` prints two ratio columns.
+
+Tests. Added `FuzzFrame`, `TestSmallRoutingInfo`, `TestPaddingIsRandom`,
+`TestMalformedFailureIsAttributed` and `TestFailureMatchesBOLT4`, the last
+against BOLT 4's "Returning Errors" vector in `testdata/bolt4-failure.json`
+(320-byte message, 704 bytes of padding, five hops, attribution data
+omitted). `TestTamperingIsDetected` now also covers the last byte, a version
+relabel and a wrong-scheme key, `TestVectors` compares the replay tag, and
+the `kem` tests reject a 65-byte secp256k1 key.
+
+Measured after the changes: `make check` passed. `go test -race -count=1
+-cover ./...` reported 92.4% statement coverage for the root package and
+90.8% for `kem`. A 20-second run of each fuzz target found nothing:
+`FuzzProcess` 85,599 execs, `FuzzFrame` 890,332 execs. Later the same day
+`TestTamperingIsDetected` gained checks that `Process` repeats
+`DecodePacket`'s version and length checks on a hand-built packet, and the
+same command then reported 93.3% for the root package and 90.8% for `kem`.
+The fuzz runs were not repeated after that.
+
+Documents. The specification was updated separately and was the reference
+wording. ADR-002 had the version byte added to its HMAC sentence in place,
+with a dated addendum saying so. The wiki no longer says the BOLT 4 padding
+claim was unchecked, no longer calls 256 bytes an exact failure size, and
+no longer says `TestVectors` skips the replay tag. Both Diffie-Hellman KEMs
+are now described as not constant time, not only secp384k1. The hybrid
+combiner is described as the general split-key PRF form of Giacon, Heuer
+and Poettering and not a copy of Stainton's Algorithm 16. The size tables
+on concepts/packet-sizes were pasted again from `go run ./cmd/onionsize`.
+The two changed diagrams in architecture.md were rendered with `mmdc` to
+check that they parse. One claim is from reading the code and has no test:
+`Router` does not record a packet that authenticates and then fails to
+parse.
+The index also gained a line for sources/onion-security-model, a page
+from a separate ingest that was not yet listed and was failing `doc-check`.
+Pages: architecture, adr/002, README, index, overview, open-questions,
+concepts/key-schedule, concepts/packet-format, concepts/kem-sphinx,
+concepts/replay-protection, concepts/failure-messages,
+concepts/security-properties, concepts/packet-sizes, concepts/filler,
+concepts/hybrid-kems, schemes/dhkem, implementation/testing,
+implementation/code-map, implementation/test-vectors,
+sources/bolt4-lightning-onion, sources/stainton-pq-sphinx.
+
+## [2026-12-05] ingest | The onion-routing security model
+
+Sources: Danezis and Goldberg, "Sphinx" (IEEE S&P 2009), read in full for
+sections 2 to 4; Kuhn, Beck and Strufe (IEEE S&P 2020), read as arXiv v1
+through its main body; Kuhn, Hofheinz, Rupp and Strufe (ASIACRYPT 2021),
+abstract only. Camenisch and Lysyanskaya (CRYPTO 2005) was not read. The
+raw note raw/2026-12-05-onion-security-model-papers records this.
+
+Wrote sources/onion-security-model. Added the section "The security model
+this has to meet" to formal/plan, with two new properties (P11 bounded
+path, P12 wrap resistance), layer unlinkability and tail
+indistinguishability as the targets of the unlinkability step, and a table
+of what the symbolic models must contain. Everything in that section about
+this format is argued, not proven.
+
+The section was read once by an independent reviewer, who found two errors,
+both corrected. Wrap resistance does not hold against someone who knows the
+producing hop's secret, because a hop's payload is consumed and not
+forwarded. And an HMAC that skips the ciphertext is not a broken variant a
+symbolic tool would find an attack on, since the KEM already binds the
+ciphertext; the sanity variants are now an HMAC that skips the routing info
+or the associated data.
+
+## [2026-12-05] change | Re-verify follow-ups
+
+The reviewer confirmed the earlier findings closed. Follow-ups applied:
+`kem.Scheme.Decapsulate` now documents that every ciphertext-dependent
+failure must wrap `ErrCiphertext`; `EncryptError` documents that messages
+over 256 bytes get no padding; the `Packet.HMAC` comment names the version;
+the unreachable length guard in `secp256k1Group.dh` was removed, since both
+callers check the length; `TestRouterRejectsReplay` now asserts that a
+packet which authenticates and fails to parse is not recorded, which the
+previous entry listed as untested. A hand mutation pass over 24 sites left
+one survivor, an equivalent mutant in `DecryptError`.
+
+## [2026-12-05] ingest | Search for the "N/3 ecdlog speedup"
+
+The owner asked for a search for the claim behind the secp384k1 hybrids.
+Read two secondary pages (postquantum.com, 2026-11-26; Symbolic Software,
+2026-12-02); the three papers they discuss were not opened. Found: three
+unrefereed late-2026 claims of classical subexponential algorithms for
+elliptic-curve discrete logs, each resting on unrefereed results about the
+Exponential Time Hypothesis, with every reported crossover against
+Pollard's rho at primes of tens of thousands of digits or more. Nothing
+found states an `n/3` exponent or says a larger curve buys margin. Wrote
+sources/ecdlp-claims-2026 and the raw note; updated open-questions,
+schemes/dhkem, index and next. The reading of "N/3" as a `2^(n/3)` cost,
+under which a 384-bit curve gives 128 bits, is this wiki's inference and is
+marked as such.
+
+The owner then supplied the source: a blog post by John D. Cook of the same
+date reporting a rumor that an N-bit curve gives N/3 bits of security. It
+confirms the reading above and names no paper or algorithm. The source
+page, open-questions, schemes/dhkem, index and next now say that the
+motivation is a rumor with a citation, and that the three papers are not
+known to be related to it.
