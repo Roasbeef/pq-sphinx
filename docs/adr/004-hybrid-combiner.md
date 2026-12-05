@@ -33,7 +33,8 @@ and variable time in scalar multiplication with the long-term key.
 The combiner follows the paper this project builds on. Whether its security
 proof holds in the quantum random oracle model, and whether a single-hash
 combiner in the style of X-Wing would be preferable, is not settled. It is
-item 4 of the [formal verification plan](../formal/plan.md).
+item 4 of the [formal verification plan](../formal/plan.md), and is tracked
+in <https://github.com/Roasbeef/pq-sphinx/issues/1>.
 
 ## Considered and not done
 

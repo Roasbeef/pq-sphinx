@@ -77,7 +77,8 @@ These are the owner's calls. Nothing in the code presumes an answer.
   Whether the rumored result exists is open, and the secp384k1 hybrids
   stand as a hedge until it is settled.
 - **The combiner.** Split-key PRF, as in Stainton's paper, or a single-hash
-  combiner. Depends on the QROM question in the formal plan.
+  combiner. Depends on the QROM question in the formal plan. Tracked in
+  <https://github.com/Roasbeef/pq-sphinx/issues/1>.
 
 ## Next, in order
 
