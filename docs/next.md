@@ -1,0 +1,120 @@
+# Current handoff
+
+Written 2026-12-05 against the working tree, before the repository's first
+commit. Nothing is committed or pushed. Every claim below was checked
+against the tree on that date; re-baseline it, do not carry it forward.
+
+## Where it is
+
+The KEM Sphinx packet format works end to end in Go for eight schemes:
+ML-KEM-512, 768 and 1024, hashed-ElGamal DHKEMs over secp256k1 and
+secp384k1, and three hybrids. A packet is built by `NewPacket`, peeled by
+`Process` at each hop, and a failure message makes the return trip through
+`EncryptError`, `WrapError` and `DecryptError`.
+
+`make check` passes: gofmt, vet, `go test -race -count=1 -cover ./...`
+(93.3% of statements in the root package, 90.8% in `kem`), and the doc link
+check. Twenty-second runs of `FuzzProcess` and `FuzzFrame` found
+nothing.
+
+An independent review of the code and spec was done once and its findings
+applied; the notebook entry "review pass" lists them. A hand mutation pass
+over 24 sites (HMAC inputs, filler, frame bounds, parameter floor, replay,
+failure path, combiner, KDF) left one survivor, which is an equivalent
+mutant in `DecryptError`.
+
+The failure path reproduces BOLT 4's own "Returning Errors" vector
+(`testdata/bolt4-failure.json`). That is the only part of the code checked
+against an implementation-independent source.
+
+What exists beyond the code:
+
+- [spec/pq-onion-routing.md](spec/pq-onion-routing.md): draft 0 of the
+  BOLT 4 replacement text.
+- [architecture.md](architecture.md): components, construction, processing,
+  failure path, with rendered diagrams.
+- [formal/plan.md](formal/plan.md): which properties to prove with which
+  tool, and the security model the proofs have to be stated against (the
+  Sphinx paper's four properties, the 2020 corrections to them, and where
+  this format differs). Plan only.
+- [adr/](adr/README.md): four decisions.
+- [index.md](index.md) and `wiki/`: the knowledge base, maintained under the
+  rules in `AGENTS.md`.
+- `testdata/vectors.json`: three complete routes. Regenerated once on
+  2026-12-05 when the version byte was added to the HMAC input.
+
+## Rulings already made
+
+Do not re-litigate these without new information. Each has an ADR.
+
+- The KEM is a parameter; the packet code names no scheme (ADR-001).
+- ML-KEM is backed by circl and cross-checked against `crypto/mlkem`
+  (ADR-001).
+- The next hop's ciphertext is a fixed field in the frame, and the final
+  frame omits it (ADR-002).
+- BOLT 4's ciphers, labels and failure scheme are unchanged; there is no
+  SPRP payload (ADR-003).
+- Hybrids use the split-key PRF combiner (ADR-004).
+- One suite per packet. Mixed-scheme routes are out.
+- The packet HMAC covers the version byte, and a KEM key serves one suite
+  only (spec, KEM requirements and Integrity).
+- The proof targets for anonymity are layer unlinkability and tail
+  indistinguishability, not the original four properties (formal plan).
+
+## Deliberately left open
+
+These are the owner's calls. Nothing in the code presumes an answer.
+
+- **Which suite is mandatory, and its `max_hops`.** The spec lists
+  candidates and assigns no version byte. The tests use version 1.
+- **Whether the onion KEM key is the BOLT 8 transport key.** The Delving
+  post assumes so.
+- **The secp384k1 rationale.** The owner's note says a speedup in finding
+  elliptic curve discrete logs motivates the larger curve and keeps hybrids
+  worthwhile. The source is a rumor, reported on 2026-12-05, that an N-bit
+  curve gives N/3 bits of security; see
+  [wiki/sources/ecdlp-claims-2026.md](wiki/sources/ecdlp-claims-2026.md).
+  Whether the rumored result exists is open, and the secp384k1 hybrids
+  stand as a hedge until it is settled.
+- **The combiner.** Split-key PRF, as in Stainton's paper, or a single-hash
+  combiner. Depends on the QROM question in the formal plan.
+
+## Next, in order
+
+1. **Kaiburr in Go.** Write a rank-generic ML-KEM (`k` as a parameter,
+   optional ciphertext compression, pluggable noise sampler) behind
+   `kem.Scheme`. Exit: at `k = 3` and `k = 4` with compression and CBD
+   noise it matches `crypto/mlkem` byte for byte on keys, ciphertexts and
+   secrets; at `k = 7, 18, 24` with the `f(t)` sampler it passes the
+   authors' known-answer tests, which have to be fetched from the paper's
+   repository first. Then `TestEndToEnd` covers it by adding it to
+   `kem.All`, and the size-only entries in `kem/sizes.go` go away.
+2. **Lean model of the packet algebra.** Step 1 of the formal plan: `wrap`,
+   `peel` and `filler` over an abstract keystream, with the round-trip,
+   filler and bounds theorems. Exit: `lake build` with no `sorry`.
+3. **Benchmarks.** `NewPacket` and `Process` per scheme, against
+   lightning-onion on the same machine. The spec makes no performance claim
+   yet because nothing has been measured.
+4. **Route blinding.** Design note first. Blinded paths use the blinding
+   this format removes, so this is new design and not a port.
+5. **Suite registry.** Once the owner picks: version bytes in the spec, a
+   `Suite` table in the code, vectors regenerated.
+6. **ProVerif model.** Step 2 of the formal plan, built to the requirements
+   table in its security-model section so that step 3 can extend it.
+   ProVerif is not installed on the development machine. Before step 4 is
+   scoped, read Camenisch and Lysyanskaya 2005 and Appendix E of Kuhn, Beck
+   and Strufe first-hand; the plan currently has both second-hand.
+7. **Persistent replay log** with pruning, when there is an integration
+   target.
+
+## Known weaknesses
+
+- Neither DHKEM is constant time. The secp384k1 one is variable time with
+  the hop's long-term key, and the secp256k1 one uses a library ECDH call
+  with no constant-time claim.
+- `DecryptError` strips one layer per hop of the route, not BOLT 4's fixed
+  27, so its timing shows the route's length to whoever can time the origin
+  node.
+- Secrets are not zeroized.
+- `attribution_data`, onion messages and trampoline are not implemented.
+- No independent implementation has consumed the test vectors.
