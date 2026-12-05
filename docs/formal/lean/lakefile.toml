@@ -1,6 +1,11 @@
 name = "pqsphinx"
-defaultTargets = ["PqSphinx"]
+defaultTargets = ["PqSphinx", "PqSphinxVectors"]
 
 # The model and its theorems.
 [[lean_lib]]
 name = "PqSphinx"
+
+# The check of the model against testdata/vectors.json. Its #guard commands
+# fail the build on a mismatch.
+[[lean_lib]]
+name = "PqSphinxVectors"

@@ -1,6 +1,6 @@
 # Gates for this repository. docs/execution.md says when to run which.
 
-.PHONY: check fmt-check vet test race fuzz sizes vectors doc-check
+.PHONY: check fmt-check vet test race fuzz sizes vectors doc-check lean lean-vectors
 
 # The full gate. Run before calling any change done.
 check: fmt-check vet race doc-check
@@ -33,3 +33,14 @@ vectors:
 # Check that relative links in the docs resolve.
 doc-check:
 	@bash scripts/doc_check.sh
+
+# Build the Lean model, check its proofs, and run it against the test vectors.
+# Fails if the extracted vector data is stale. Needs elan; not part of check.
+lean:
+	@go run ./docs/formal/lean/gen | diff -q - docs/formal/lean/PqSphinxVectors/Data.lean >/dev/null \
+		|| (echo "docs/formal/lean/PqSphinxVectors/Data.lean is stale: run make lean-vectors" && exit 1)
+	cd docs/formal/lean && lake build
+
+# Rewrite the Lean model's vector data from testdata/vectors.json.
+lean-vectors:
+	go run ./docs/formal/lean/gen > docs/formal/lean/PqSphinxVectors/Data.lean
