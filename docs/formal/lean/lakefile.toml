@@ -1,0 +1,6 @@
+name = "pqsphinx"
+defaultTargets = ["PqSphinx"]
+
+# The model and its theorems.
+[[lean_lib]]
+name = "PqSphinx"
