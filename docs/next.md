@@ -160,9 +160,13 @@ done too, and they settled the ML-KEM backing: the three ML-KEM sets now
 run on the lattice code (ADR-006), so the mandatory suite can be chosen on
 the numbers in [benchmarks](wiki/implementation/benchmarks.md). The next
 items are spec text for blinded paths (item 5) and the suite registry
-(item 6). A side item is under way: an experiment with SIMD on the lattice
-arithmetic. Go's `simd/archsimd` package is experimental, behind
-`GOEXPERIMENT=simd`, and amd64 only; there is no result yet. Item 3 (the Goose spike) strengthens results
+(item 6). A side item is done: an experiment with Go's `simd/archsimd` on the lattice
+arithmetic. It makes a lattice KEM operation take about two thirds of the
+time and a hop 7 to 26 percent less, and it is not merged, because the
+package is experimental, amd64 only, and the experiment flag slows
+unrelated code on the benchmark host. The numbers and the reasons are in
+[benchmarks](wiki/implementation/benchmarks.md) and the code is in
+`docs/raw/2026-12-05-simd-experiment.md`. Item 3 (the Goose spike) strengthens results
 that already exist and changes no decision, so it ranks below these.
 
 1. **Kaiburr in Go.** Done and merged to `main` on 2026-12-05.
@@ -230,7 +234,10 @@ that already exist and changes no decision, so it ranks below these.
    236.7, ML-KEM-768 129.7, DHKEM-secp256k1+ML-KEM-768 246.9 and
    Kaiburr-1792 347.9. In the first run, circl-backed ML-KEM-768 was
    1,362.1 and that hybrid 1,685.6. The cause of the circl slowdown is
-   inferred (AVX and SSE code mixing), not confirmed. Not done: arm64
+   inferred (AVX and SSE code mixing). The SIMD experiment reproduced the
+   same slowdown in this repository's own vector code and removed it with
+   one VZEROUPPER, which supports the inference; circl's assembly has still
+   not been read. Not done: arm64
    beyond a smoke run, an idle machine, and any tuning.
 5. **Route blinding.** The design note is written, on 2026-12-05:
    [wiki/concepts/route-blinding.md](wiki/concepts/route-blinding.md).

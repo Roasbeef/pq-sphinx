@@ -62,6 +62,7 @@ Files in `docs/raw/` are never edited once placed.
 - [Search for the "N/3 ecdlog speedup"](raw/2026-12-05-ecdlp-claims-search.md): what two secondary pages report about the late-2026 claims, and a summary of the blog post the owner supplied. The papers were not read.
 - [Benchmark run](raw/2026-12-05-benchmarks.md): verbatim output of the benchmarks, the lightning-onion baseline and its source, and two experiments on the slowdown after circl.
 - [Benchmark run after the switch](raw/2026-12-05-benchmarks-after-switch.md): verbatim output of the second run, with the three ML-KEM sets on the lattice code.
+- [SIMD experiment](raw/2026-12-05-simd-experiment.md): an AVX2 transform written with Go's experimental `simd/archsimd`, its measurements against the scalar code, and the code itself. Not merged.
 - [BOLT 4, route blinding](raw/2026-12-05-bolt4-route-blinding.md): the points taken from the BOLT 4 section, with the commit it was read at. The text is not copied.
 - [Kaiburr reference code](raw/2026-12-05-kaiburr-reference-code.md): an observation of the authors' reference program and the three hashes of its output. No source is copied.
 - [Onion-routing security model papers](raw/2026-12-05-onion-security-model-papers.md): a stand-in. Records which papers were consulted and how much of each was read.

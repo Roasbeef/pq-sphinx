@@ -2,7 +2,7 @@
 title: Benchmarks
 type: implementation
 updated: 2026-12-05
-sources: [docs/raw/2026-12-05-benchmarks.md, docs/raw/2026-12-05-benchmarks-after-switch.md, bench_test.go, kem/bench_test.go, Makefile]
+sources: [docs/raw/2026-12-05-benchmarks.md, docs/raw/2026-12-05-benchmarks-after-switch.md, docs/raw/2026-12-05-simd-experiment.md, bench_test.go, kem/bench_test.go, Makefile]
 ---
 
 # Benchmarks
@@ -119,6 +119,13 @@ ChaCha20 would not. No one has read circl's assembly to confirm this, and
 no upstream report has been searched for or filed. On the arm64 development
 machine a single unrepeated pass showed no such effect.
 
+A later experiment supports that reading without settling it for circl. Vector
+code written with Go's own `simd/archsimd` package produced the same
+slowdown in this repository's code, and one VZEROUPPER at the end of each
+vector routine removed it; see the section on the SIMD experiment below. That shows the
+mechanism exists on this machine. It is still not a reading of circl's
+assembly.
+
 The owner moved the three ML-KEM sets to the lattice code on 2026-12-05
 ([ADR-006](../../adr/006-ml-kem-on-the-lattice-code.md)). Before and after,
 on the same machine:
@@ -142,6 +149,71 @@ The first run also showed a hybrid's decapsulation costing more than the
 sum of its halves: 299.8 for DHKEM-secp256k1+ML-KEM-768 against 116.1 and
 17.5. In the second run it is 188.5 against 116.1 and 64.8, which
 is the sum plus the combiner. So the excess was the same effect.
+
+## An experiment with Go's SIMD package
+
+The owner asked whether Go's new SIMD support would speed up the lattice
+code. It does, and the experiment is not merged. Everything in this section
+comes from [the raw record](../../raw/2026-12-05-simd-experiment.md), which
+also holds the code.
+
+Go 1.27.3 has `simd/archsimd`, which exists only with `GOEXPERIMENT=simd`
+and only on amd64. In a scratch copy of the tree, the transform, its inverse
+and the multiply-accumulate were rewritten on 16 lanes of 16 bits with
+Montgomery multiplication, behind a build tag, with the scalar code kept as
+the default. With the experiment on, the whole test suite passes on the
+benchmark host, and a new test compares the three vector routines with the
+scalar ones on 20,000 polynomials.
+
+Medians of five in microseconds, scalar and vector passes run back to back.
+The host was more loaded than for the tables above, so these two columns
+compare only with each other.
+
+| Benchmark | Scalar | Vector | Ratio |
+|---|---:|---:|---:|
+| ML-KEM-768 DeriveKeyPair | 42.5 | 29.9 | 0.70 |
+| ML-KEM-768 Encapsulate | 47.5 | 30.4 | 0.64 |
+| ML-KEM-768 Decapsulate | 65.0 | 40.0 | 0.62 |
+| Kaiburr-1792 Decapsulate | 203.7 | 130.7 | 0.64 |
+| Kaiburr-6144 Decapsulate | 1,677.7 | 1,183.5 | 0.71 |
+| Process, ML-KEM-512 | 126.8 | 113.9 | 0.90 |
+| Process, ML-KEM-768 | 173.1 | 142.7 | 0.82 |
+| Process, ML-KEM-1024 | 238.5 | 203.9 | 0.85 |
+| Process, Kaiburr-1792 | 464.4 | 391.1 | 0.84 |
+| Process, Kaiburr-4608 | 1,155.0 | 887.1 | 0.77 |
+| Process, Kaiburr-6144 | 1,820.7 | 1,342.9 | 0.74 |
+| Process, DHKEM-secp256k1+ML-KEM-768 | 288.7 | 267.1 | 0.93 |
+
+So a lattice KEM operation takes between 0.61 and 0.74 of the time, and a
+hop 7 to 26 percent less, with the hybrids at the low end. An ML-KEM-768 decapsulation at 40.0 is
+below the standard library's 45.2 from the first run. `NewPacket` moved by
+less than the noise for the ML-KEM sets (991.6 to 1,069.8 for ML-KEM-768)
+and dropped for the two larger Kaiburr sets. The transform's two shortest
+layers, the samplers, the packing and Keccak are still scalar, so this is
+not the ceiling.
+
+Two things went wrong on the way, and both bear on whether to merge it.
+
+The first version reproduced the circl slowdown. With the vector code in
+and nothing clearing the upper halves of the vector registers, a hop under
+ML-KEM-768 took 1,390.0 microseconds, and benchmarks of schemes with no
+lattice KEM slowed down too, because they ran later in the same process. A
+call to `archsimd.ClearAVXUpperBits` at the end of each vector routine
+fixed it. The package's documentation says the compiler may do this itself
+in a later release. Until then, forgetting one call costs a factor of
+eight, and no test in this repository would notice.
+
+The experiment flag has an effect of its own. A hop under DHKEM-secp256k1,
+which runs no lattice code, takes 128.7 microseconds without the flag and
+about 280 with it, and that holds on a tree that does not contain the
+vector code. The cause was not looked for.
+
+Not merged, for these reasons: the package is experimental and its API may
+change, it covers one architecture, the flag slows unrelated code on this
+machine, the vector path is a second implementation that the Lean model
+does not describe, and it has had no constant-time review. The measured
+gain is real, and the code is kept in the raw record so that it can be
+picked up when the package is no longer behind an experiment.
 
 ## What this does not say
 

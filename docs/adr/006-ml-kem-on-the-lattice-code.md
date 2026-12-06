@@ -58,3 +58,18 @@ test vectors and the `Scheme` interface rely on.
 
 **Reporting the slowdown to circl and waiting.** Not done yet, and still
 worth doing. Nobody has checked whether it is already known there.
+
+## Addendum, 2026-12-05: the cause, and a vector experiment
+
+Later the same day, vector code written with Go's `simd/archsimd` package
+for this repository's own transform showed the same slowdown (a hop under
+ML-KEM-768 at 1,390.0 microseconds), and clearing the upper halves of the
+vector registers at the end of each vector routine removed it. So the
+mechanism the decision rested on exists on the benchmark machine. circl's
+assembly has still not been read, and nothing has been reported to circl.
+
+The same experiment measured what vector code would give the lattice code:
+about two thirds of the time for a KEM operation, 7 to 26 percent less
+for a hop. It was not merged; the reasons are in
+[benchmarks](../wiki/implementation/benchmarks.md). The decision above
+stands unchanged.

@@ -384,3 +384,16 @@ proof that the scheme is secure. New make targets: `proverif-step3` and
 `tamarin`.
 Pages: formal/plan, formal/proverif/README, formal/proverif/unlinkability,
 formal/tamarin/README, README, next, index.
+
+## [2026-12-05] query | Does Go's SIMD support speed up the lattice code
+
+Asked by the owner. An AVX2 transform, inverse and multiply-accumulate were
+written with `simd/archsimd` in a scratch copy and measured on the benchmark
+host: about two thirds of the time for a lattice KEM operation, 7 to 26
+percent less for a hop. Not merged: experimental package, amd64 only, the
+experiment flag alone slows a hop under DHKEM-secp256k1 from 128.7 to about
+280 microseconds, and the vector path is outside the Lean model. The first
+version reproduced the slowdown seen under circl, and VZEROUPPER fixed it,
+which supports the inferred cause. The code and the output are in
+`docs/raw/2026-12-05-simd-experiment.md`.
+Pages: implementation/benchmarks, adr/006, next, index.
