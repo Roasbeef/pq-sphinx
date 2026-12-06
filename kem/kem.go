@@ -131,6 +131,7 @@ func Encapsulate(s Scheme, rand io.Reader, pk PublicKey) ([]byte,
 func All() []Scheme {
 	return []Scheme{
 		MLKEM512, MLKEM768, MLKEM1024,
+		Kaiburr1792, Kaiburr4608, Kaiburr6144,
 		DHKEMSecp256k1, DHKEMSecp384k1,
 		Secp256k1MLKEM768, Secp384k1MLKEM768, Secp384k1MLKEM1024,
 	}

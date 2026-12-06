@@ -120,10 +120,16 @@ func TestPacketSizesMatchPost(t *testing.T) {
 func TestEndToEnd(t *testing.T) {
 	t.Parallel()
 
-	const maxHops = 20
 	assocData := []byte("payment hash")
 
 	for _, scheme := range kem.All() {
+		// Twenty hops, or as many as fit in one message for a scheme
+		// whose ciphertexts are too large for twenty.
+		maxHops := min(20, MaxHops(
+			scheme.CiphertextSize(), DefaultFrameSize, MaxPacketSize,
+		))
+		require.GreaterOrEqual(t, maxHops, 5, scheme.Name())
+
 		params, err := NewParams(testVersion, scheme, maxHops)
 		require.NoError(t, err)
 
