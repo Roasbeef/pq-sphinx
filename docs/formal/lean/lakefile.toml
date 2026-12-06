@@ -1,5 +1,5 @@
 name = "pqsphinx"
-defaultTargets = ["PqSphinx", "PqSphinxVectors"]
+defaultTargets = ["PqSphinx", "PqSphinxVectors", "PqKaiburr"]
 
 # The model and its theorems.
 [[lean_lib]]
@@ -9,3 +9,8 @@ name = "PqSphinx"
 # fail the build on a mismatch.
 [[lean_lib]]
 name = "PqSphinxVectors"
+
+# A model of the field arithmetic, compression, noise sampling and bit
+# packing of kem/lattice.go, with its theorems. See PqKaiburr/README.md.
+[[lean_lib]]
+name = "PqKaiburr"

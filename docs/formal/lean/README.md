@@ -123,6 +123,15 @@ Lean 4 branch uses. The intent is that a later goose translation of
 `filler` and `peel`, so that P1 to P3 transfer to the Go code. Nothing of
 that has been tried.
 
+## The lattice KEM model
+
+The same lake project holds a second, separate library, `PqKaiburr`: a
+model of the field arithmetic, compression, noise sampling and bit packing
+in `kem/lattice.go`, with proofs that they compute the FIPS 203 and Kaiburr
+formulas. `make lean` builds it too. It is described in
+[PqKaiburr/README.md](PqKaiburr/README.md). It shares nothing with the
+packet model and changes nothing it proves.
+
 ## Not done
 
 - The model is a transcription, not an extraction. Nothing connects it to the
