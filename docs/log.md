@@ -339,3 +339,20 @@ design note, and confirmed blinded paths stay hybrid under a hybrid suite.
 Recorded as ADR-005 with what follows from it and what is still open. The
 handoff lists it under rulings. Nothing is specified or implemented.
 Pages: adr/005, adr/README, concepts/route-blinding, next, index.
+
+## [2026-12-05] change | First benchmark run, and a slowdown after circl
+
+Added `BenchmarkKEM`, `BenchmarkNewPacket` and `BenchmarkProcess`, and
+`make bench`. Ran them once on an Intel i9-13900K under Linux, with a
+lightning-onion v1.4.0 baseline measured by a separate module that is not a
+dependency here. The output is kept verbatim in `docs/raw/`. Two rows of
+the first table did not add up: a hop under ML-KEM-768 cost far more than
+its decapsulation, and more than a hop under Kaiburr-1792. A throwaway
+experiment showed HMAC-SHA256 running about forty times slower after
+circl's ML-KEM code and unaffected after the pure Go lattice code. The
+cause is inferred and not confirmed. This contradicts what ADR-001 assumed
+about circl being the faster backing, so an addendum was added there and
+the backing is listed as open in the handoff. No code outside the
+benchmarks changed.
+Pages: implementation/benchmarks, implementation/testing, adr/001, next,
+index.

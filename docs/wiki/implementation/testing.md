@@ -30,7 +30,9 @@ made at the time of the 92.4% measurement and were not repeated after it. The co
 `go test -run xxx -fuzz FuzzProcess -fuzztime 20s .`, with the target name
 changed for the second. `make fuzz` runs both for 30 seconds each.
 
-No mutation testing, benchmark or timing measurement has been run.
+Benchmarks were run once, on 2026-12-05; see [benchmarks](benchmarks.md).
+A hand mutation pass is summarized in [the handoff](../../next.md). No
+timing-leak measurement has been run.
 
 ## Root package
 

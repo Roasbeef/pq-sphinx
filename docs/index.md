@@ -36,6 +36,7 @@ pages are in [AGENTS.md](../AGENTS.md), and the history of changes is in
 
 - [Code map](wiki/implementation/code-map.md): every Go file and what it holds.
 - [Testing](wiki/implementation/testing.md): what each test and fuzz target establishes and what was run.
+- [Benchmarks](wiki/implementation/benchmarks.md): what each KEM and packet operation costs on one Intel machine, against lightning-onion, and a forty-fold SHA-256 slowdown after circl's ML-KEM code.
 - [Test vectors](wiki/implementation/test-vectors.md): the format of `testdata/vectors.json` and its randomness order.
 
 ## Sources
@@ -59,6 +60,7 @@ Files in `docs/raw/` are never edited once placed.
 - [Owner direction](raw/2026-12-05-owner-direction.md): the owner's messages, verbatim.
 - [The two ePrint papers](raw/2026-12-05-eprint-papers.md): a stand-in. The PDFs still need to be saved here.
 - [Search for the "N/3 ecdlog speedup"](raw/2026-12-05-ecdlp-claims-search.md): what two secondary pages report about the late-2026 claims, and a summary of the blog post the owner supplied. The papers were not read.
+- [Benchmark run](raw/2026-12-05-benchmarks.md): verbatim output of the benchmarks, the lightning-onion baseline and its source, and two experiments on the slowdown after circl.
 - [BOLT 4, route blinding](raw/2026-12-05-bolt4-route-blinding.md): the points taken from the BOLT 4 section, with the commit it was read at. The text is not copied.
 - [Kaiburr reference code](raw/2026-12-05-kaiburr-reference-code.md): an observation of the authors' reference program and the three hashes of its output. No source is copied.
 - [Onion-routing security model papers](raw/2026-12-05-onion-security-model-papers.md): a stand-in. Records which papers were consulted and how much of each was read.

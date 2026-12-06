@@ -58,3 +58,16 @@ second packet format for schemes nobody proposes to deploy.
 **Implementing Kaiburr now.** There is no Go implementation and no access
 yet to the authors' known-answer tests. `kem.Sizes` records its footprint so
 the size analysis can proceed.
+
+## Addendum, 2026-12-05: circl's cost on amd64
+
+The decision to back ML-KEM with circl was taken before anything was
+measured. The first benchmark run
+([benchmarks](../wiki/implementation/benchmarks.md)) found that on an Intel
+machine HMAC-SHA256 runs about forty times slower after circl's ML-KEM
+code, so that a hop under ML-KEM-768 costs 1,362 microseconds with circl
+and about 200 with the pure Go lattice code that now exists in
+`kem/lattice.go`. The cause is inferred, not confirmed. This does not
+change the decision. It records that the consequence "circl is the faster
+choice" does not hold for a whole hop on that machine, and that the backing
+is now an open question for the owner.

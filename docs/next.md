@@ -128,6 +128,15 @@ These are the owner's calls. Nothing in the code presumes an answer.
 - **The combiner.** Split-key PRF, as in Stainton's paper, or a single-hash
   combiner. Depends on the QROM question in the formal plan. Tracked in
   <https://github.com/Roasbeef/pq-sphinx/issues/1>.
+- **The ML-KEM backing.** ADR-001 chose circl. The benchmarks show it makes
+  a hop several times slower on amd64 than a pure Go ML-KEM would, through
+  its effect on the SHA-256 that follows it. The options are to keep circl
+  and accept or work around that, to move the three ML-KEM sets to the
+  standard library's `crypto/mlkem` (which has no ML-KEM-512), or to move
+  them to the generic code in `kem/lattice.go` (which would need the
+  eta = 3 sampler for ML-KEM-512, and has had no constant-time audit).
+  Nothing has been changed. The slowdown has not been reported to circl,
+  and nobody has checked whether it is already known there.
 - **Two details of route blinding.** The owner chose the delegated key
   (ADR-005). Still open: whether a cheaper second mechanism for paths given
   to one payer is worth specifying, and whether a node holds a separate key
@@ -162,13 +171,17 @@ already in flight and should be finished and verified first, since it is
 the last check that can still find a flaw in the format itself. The route
 blinding design note (item 5) is written, and its conclusion is that
 blinded paths do not force a change to the packet layout, so the risk it
-was ranked first for is lower than it was. Item 4 (benchmarks) is next
-after unlinkability. It is small and depends on nothing. With Kaiburr
-implemented, its numbers are what the owner needs for the open choice of
-mandatory suite and `max_hops`, and for weighing the extra decapsulation
-and key generation a blinded hop would do. That choice is what item 6
-waits on. Item 3 (the Goose spike) strengthens results that already exist
-and changes no decision, so it ranks below these.
+was ranked first for is lower than it was. The benchmarks (item 4) are
+done too, and they turned up a decision that now ranks first: the ML-KEM
+backing. On an Intel machine a hop under circl's ML-KEM-768 costs 1,362
+microseconds, and about 200 with the pure Go lattice code already in
+`kem/lattice.go`, because SHA-256 runs about forty times slower after
+circl's assembly. See "Deliberately left open". Until that is settled, the
+cost of every suite that contains ML-KEM is unknown on amd64, and the
+mandatory suite cannot be chosen on numbers. After it, the next items are
+spec text for blinded paths (item 5) and the suite registry (item 6).
+Item 3 (the Goose spike) strengthens results that already exist and
+changes no decision, so it ranks below these.
 
 1. **Kaiburr in Go.** Done and merged to `main` on 2026-12-05.
    `kem/lattice.go` is a rank-generic ML-KEM and `kem/kaiburr.go` has the
@@ -224,13 +237,18 @@ and changes no decision, so it ranks below these.
    a crash adequacy theorem but no crash program logic yet, which bears on
    the replay-log item below. All of this is from the README as read on
    2026-12-05.
-4. **Benchmarks.** `NewPacket` and `Process` per scheme, against
-   lightning-onion on the same machine, and `Encapsulate` and `Decapsulate`
-   per scheme in `kem`. The spec makes no performance claim yet because
-   nothing has been measured, and that now includes the Kaiburr sets, whose
-   Go code is unoptimized. Exit: a table in the wiki copied from
-   `go test -bench` output, with the machine named, and the per-hop cost of
-   each candidate suite stated next to its size.
+4. **Benchmarks.** Done on 2026-12-05:
+   [wiki/implementation/benchmarks.md](wiki/implementation/benchmarks.md),
+   with the verbatim output in `docs/raw/`. `make bench` runs them. One
+   run, on one loaded Intel machine, medians of five passes. In
+   microseconds per hop for `Process`: lightning-onion 236.7, the two
+   DHKEMs 127.0 and 86.5, Kaiburr-1792 349.1, Kaiburr-4608 1,131.3,
+   Kaiburr-6144 1,820.6, and the circl-backed ML-KEM-768 1,362.1. That last
+   figure is the slowdown described above and not the cost of the scheme:
+   with the pure Go lattice code at the same parameters it was 198.7, in a
+   throwaway experiment that is not in the tree. The cause of the slowdown
+   is inferred (AVX and SSE code mixing), not confirmed. Not done: arm64
+   beyond a smoke run, an idle machine, and any tuning.
 5. **Route blinding.** The design note is written, on 2026-12-05:
    [wiki/concepts/route-blinding.md](wiki/concepts/route-blinding.md).
    Blinded paths are feasible on this format. A lattice KEM key cannot be
