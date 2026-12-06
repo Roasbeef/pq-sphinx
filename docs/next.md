@@ -101,6 +101,9 @@ Do not re-litigate these without new information. Each has an ADR.
 - BOLT 4's ciphers, labels and failure scheme are unchanged; there is no
   SPRP payload (ADR-003).
 - Hybrids use the split-key PRF combiner (ADR-004).
+- Route blinding gives each blinded hop a KEM key pair derived from a
+  ciphertext to its node key, and stays hybrid under a hybrid suite
+  (ADR-005). A direction, not yet spec text or code.
 - One suite per packet. Mixed-scheme routes are out.
 - The packet HMAC covers the version byte, and a KEM key serves one suite
   only (spec, KEM requirements and Integrity).
@@ -125,10 +128,10 @@ These are the owner's calls. Nothing in the code presumes an answer.
 - **The combiner.** Split-key PRF, as in Stainton's paper, or a single-hash
   combiner. Depends on the QROM question in the formal plan. Tracked in
   <https://github.com/Roasbeef/pq-sphinx/issues/1>.
-- **Which route blinding construction.** The design note recommends the
-  delegated key (its construction A) and leaves open whether a cheaper
-  second mechanism for paths given to one payer is worth specifying, and
-  whether a node holds a separate key for path ciphertexts.
+- **Two details of route blinding.** The owner chose the delegated key
+  (ADR-005). Still open: whether a cheaper second mechanism for paths given
+  to one payer is worth specifying, and whether a node holds a separate key
+  for path ciphertexts.
 
 ## In flight
 
@@ -240,8 +243,11 @@ and changes no decision, so it ranks below these.
    ending in a three-hop blinded path. All of it is argued in prose and
    computed from the size formula. Nothing is implemented, modelled or
    measured, and trampoline was reasoned about from memory with no source
-   read. Next for this item: the owner's choice of construction, then spec
-   text and a model with a blinded hop.
+   read. The owner chose that construction on 2026-12-05 (ADR-005). Next
+   for this item: draft spec text for the blinded path encoding and the two
+   fields that carry a path ciphertext, then a ProVerif variant with a
+   blinded hop, since the claim that the recipient knowing a hop's derived
+   key is harmless is so far only an argument.
 6. **Suite registry.** Once the owner picks: version bytes in the spec, a
    `Suite` table in the code, vectors regenerated.
 7. **Unlinkability in ProVerif or Tamarin.** Step 3 of the formal plan:

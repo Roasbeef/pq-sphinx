@@ -101,7 +101,11 @@ processes the onion with `bsk_i` in place of its own key.
 
 `DeriveKeyPair` is already part of `kem.Scheme`, so this works for every
 scheme, hybrids included, with no scheme-specific code. `Expand` stretches
-the 32-byte secret to the scheme's `KeySeedSize`.
+the 32-byte secret to the scheme's `KeySeedSize`. Under a hybrid suite
+nothing falls back to the classical half alone: the path ciphertext is a
+hybrid encapsulation to the hop's hybrid node key, the derived pair is a
+hybrid key pair (`kem/hybrid.go` splits the seed and derives each half from
+its own part), and the sender's encapsulation to it is hybrid.
 
 Against the three properties: the sender learns `bpk_i`, which is a
 function of a secret it does not have, so it learns nothing about `N_i`
@@ -242,6 +246,13 @@ in this repository, so no figure is given.
 
 None of the three invalidates the packet format in the spec or the existing
 vectors. That was the risk this note was written to check.
+
+## Decision
+
+The owner chose construction A on 2026-12-05, and confirmed that blinded
+paths stay hybrid under a hybrid suite. It is recorded as
+[ADR-005](../../adr/005-route-blinding-by-delegated-key.md). The
+recommendation below is kept as it was written before the choice.
 
 ## Recommendation
 

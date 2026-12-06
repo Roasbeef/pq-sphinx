@@ -18,3 +18,6 @@ what follows from it, and what was considered and not done.
   payload placement; drop Stainton's separate SPRP payload.
 - [004](004-hybrid-combiner.md): hybrids use the split-key PRF combiner and
   a hashed-ElGamal DHKEM.
+- [005](005-route-blinding-by-delegated-key.md): blinded paths give each
+  hop a KEM key pair derived from a ciphertext to its node key. Direction
+  only; not specified or implemented.

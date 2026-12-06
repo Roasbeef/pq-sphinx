@@ -331,3 +331,11 @@ key blinding, so only its size is affected; that part is from memory of the
 proposal, with no source read. Nothing is implemented or modelled.
 Pages: concepts/route-blinding, open-questions, next, index, and a pointer
 from the spec's "Not yet specified" list.
+
+## [2026-12-05] change | Route blinding construction chosen (ADR-005)
+
+The owner chose the delegated key construction from the route blinding
+design note, and confirmed blinded paths stay hybrid under a hybrid suite.
+Recorded as ADR-005 with what follows from it and what is still open. The
+handoff lists it under rulings. Nothing is specified or implemented.
+Pages: adr/005, adr/README, concepts/route-blinding, next, index.

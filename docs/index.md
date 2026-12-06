@@ -73,7 +73,7 @@ These are not wiki pages. They are maintained under their own rules.
 - [Formal verification plan](formal/plan.md): how the scheme might be proven with Lean, ProVerif and model checkers.
 - [Lean model](formal/lean/README.md): the packet algebra in Lean 4, with P1 to P3 proven and a check against the test vectors.
 - [ProVerif model](formal/proverif/README.md): the header as a symbolic protocol, with P4, P5, P8 and P10 checked and four broken variants that fail as they should.
-- [Decision records](adr/README.md): decisions whose consequences outlive the change that made them.
+- [Decision records](adr/README.md): decisions whose consequences outlive the change that made them. Five so far.
 - [next.md](next.md): the handoff. Where the tree is and what to do next.
 - [execution.md](execution.md): how work is planned, delegated and verified here.
 - [notebook.md](notebook.md): the dated lab notebook.
