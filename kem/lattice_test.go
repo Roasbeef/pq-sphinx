@@ -116,7 +116,7 @@ func TestBitPacking(t *testing.T) {
 	for _, d := range []int{1, 4, 5, 10, 11, 12} {
 		var in, out [latticeN]uint16
 		for i := range in {
-			in[i] = uint16(i*2654435761>>7) & (1<<d - 1)
+			in[i] = uint16(uint32(i)*2654435761>>7) & (1<<d - 1)
 		}
 		b := packBits(nil, &in, d)
 		require.Len(t, b, d*latticeN/8)

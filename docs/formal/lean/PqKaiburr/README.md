@@ -122,13 +122,14 @@ the packing round trip on every input rather than one per width.
 
 No theorem attempted here turned out false of the code as written.
 
-- `packBits`'s comment says it appends "the low d bits of each value", but
+- `packBits`'s comment said it appends "the low d bits of each value", but
   it ORs the whole value in, so a value at or above `2^d` corrupts the next
   one. `packBits_unmasked` shows `packBits [] [2, 0, 0, 0, 0, 0, 0, 0] 1`
   is `[2]` where the low bits would give `[0]`. The callers pass only values
   below `2^d`: `compress` masks its output, and at `d = 12` `encodePoly`
-  passes reduced coefficients, which are below `2^12`. So this is a comment
-  that overstates, not a wrong encoding.
+  passes reduced coefficients, which are below `2^12`. So the comment
+  overstated and the encoding was never wrong. The comment has since been
+  corrected to state the precondition.
 - The one-bit decoding margin is asymmetric. Since 1 decompresses to 1665
   rather than to `q/2 = 1664.5`, an error up to 832 in either direction
   preserves the bit 0, but the bit 1 survives only `[-832, 831]`.

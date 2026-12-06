@@ -281,3 +281,19 @@ the Go output for all three sets; the three hashes are recorded in
 were compared. Added the source page `wiki/sources/kaiburr-reference-code.md`,
 resolved the missing repository URL in `wiki/sources/kaiburr-paper.md`, and
 updated `docs/index.md`.
+
+## [2026-12-05] change | Review pass on the Kaiburr change
+
+One independent review of the four code commits on `kaiburr-go` reported no
+correctness problem, no path from network input to a panic, and no test that
+could pass for the wrong reason. Three small findings were applied. A test
+constant overflowed `int` on 32-bit targets, so the `kem` tests did not
+compile there; `GOOS=linux GOARCH=386 go vet . ./kem/ ./cmd/...` now
+passes. The same command on `docs/formal/lean/gen` still fails on an older
+constant of the same kind, which is left as it is. The sign
+mask in the f(t) sampler was held in the field-element type, which is
+documented as always reduced; it is a plain `uint16` now. The `PqKaiburr`
+README and one docstring quoted the `packBits` comment as it was before it
+was corrected. One suggestion was not taken: dropping two assertions from
+`TestKaiburrParameters` that other tests also cover.
+Pages: formal/lean/PqKaiburr/README.

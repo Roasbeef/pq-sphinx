@@ -255,8 +255,10 @@ func kaiburrNoise(t int) noiseSampler {
 				// negation without branching on the sign.
 				mag := fieldElement(1 - a1 + 2*prod)
 				neg := feSub(0, mag)
-				mask := fieldElement(-sign)
-				f[i] = (mag & mask) | (neg &^ mask)
+				mask := -sign
+				f[i] = fieldElement(
+					uint16(mag)&mask | uint16(neg)&^mask,
+				)
 			}
 		},
 	}

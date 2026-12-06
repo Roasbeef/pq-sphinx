@@ -418,11 +418,11 @@ theorem unpackBits_packBits_slice (d : Nat) (hd1 : 1 ≤ d) (hd : d ≤ 12) (vs 
   rw [unpackBits_spec _ _ _ hd1 hd, natOfBytes_append_list, hl, readValues_add, hs.1,
     readValues_natOfValues d vs hv]
 
-/-- `packBits` does not mask its values to `d` bits, though its comment says
-it appends "the low d bits of each value". A value of 2 at `d = 1` sets the
-bit of the next value. Its callers pass only values below `2^d`
-(`compress` masks, and a reduced coefficient is below `2^12`), so this is a
-comment that overstates, not a wrong encoding. -/
+/-- `packBits` does not mask its values to `d` bits. A value of 2 at `d = 1`
+sets the bit of the next value. Its callers pass only values below `2^d`
+(`compress` masks, and a reduced coefficient is below `2^12`), and its
+comment states that precondition, so this pins the behavior and is not a
+wrong encoding. -/
 theorem packBits_unmasked :
     packBits [] [2, 0, 0, 0, 0, 0, 0, 0] 1 = [2] := by
   decide
