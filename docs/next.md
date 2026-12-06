@@ -1,6 +1,6 @@
 # Current handoff
 
-Written 2026-12-05 against `main` at `c77bf90`. Whether it is pushed is
+Written 2026-12-05 against `main` at `8772a50`. Whether it is pushed is
 whatever `git status` says; check, do not assume. Every
 claim below was checked against that tree on that date; re-baseline it, do
 not carry it forward.
