@@ -145,18 +145,6 @@ Check these before starting anything, since another session may hold them.
 
 - **Combiner decision**, <https://github.com/Roasbeef/pq-sphinx/issues/1>.
   Open, nobody working on it.
-- **Step 3 of the formal plan, unlinkability** (item 7 below). Work was in
-  progress when this was written and none of it is committed. Its files are
-  untracked in the working tree: `equiv-*.pvl`, `lu*.pv`, `ti*.pv`,
-  `two-honest.pv`, `kem-leaky.pvl`, `kem-malleable.pvl`,
-  `broken-mac-no-ct.pvl`, `gen-games.py` and `run-step3.sh` under
-  `docs/formal/proverif/`, and `docs/formal/tamarin/`. Nothing on this page
-  or in the plan reports a result from them, because none has been
-  verified. Before relying on any of it, run its runner, read the results
-  against its claims, and check that each broken variant fails the property
-  it should. Do not start a second attempt at step 3 without looking there
-  first.
-
 ## Next, in order
 
 The owner set this order on 2026-12-05: the ProVerif model, then Kaiburr.
@@ -164,8 +152,7 @@ Both are done and merged. The owner has not ordered the items after them.
 The numbering below is the order the items were written in, not a ranking.
 
 What follows is a recommendation, not a ruling. Item 7 (unlinkability) is
-already in flight and should be finished and verified first, since it is
-the last check that can still find a flaw in the format itself. The route
+done and found no flaw in the format. The route
 blinding design note (item 5) is written, and its conclusion is that
 blinded paths do not force a change to the packet layout, so the risk it
 was ranked first for is lower than it was. The benchmarks (item 4) are
@@ -264,16 +251,14 @@ that already exist and changes no decision, so it ranks below these.
    key is harmless is so far only an argument.
 6. **Suite registry.** Once the owner picks: version bytes in the spec, a
    `Suite` table in the code, vectors regenerated.
-7. **Unlinkability in ProVerif or Tamarin.** Step 3 of the formal plan:
-   layer unlinkability and tail indistinguishability as equivalences, on
-   top of the step 2 model, whose honest hop already processes any packet
-   under any associated data. Two things from step 2 bear on it. A rule
-   that lets the adversary flip bits of an encrypted field it cannot read
-   made ProVerif not terminate, and that is the tagging adversary these
-   games are about, so either find another way to state it or move to
-   Tamarin, which has XOR built in. And the broken variant to run first is
-   constant padding, which the tool has to break before a proof on random
-   padding means anything. Before step 4 is
+7. **Unlinkability in ProVerif and Tamarin.** Done on 2026-12-05; the
+   result and its limits are in the plan's step 3 and in
+   `docs/formal/proverif/unlinkability.md`. `make proverif-step3` (77 jobs,
+   about eight and a half minutes) and `make tamarin` rerun it; both passed
+   on that date. Still open there: a second honest hop inside the
+   equivalence games, XOR inside the equivalences, frames of different
+   lengths, routes longer than three hops, and the three TI results that
+   end without a trace. Before step 4 is
    scoped, read Camenisch and Lysyanskaya 2005 and Appendix E of Kuhn, Beck
    and Strufe first-hand; the plan currently has both second-hand.
 8. **Persistent replay log** with pruning, when there is an integration

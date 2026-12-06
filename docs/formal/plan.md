@@ -429,6 +429,33 @@ This step is where the symbolic model of the routing block has to be chosen
 with care, because a model that is too abstract proves unlinkability
 trivially.
 
+Done on 2026-12-05, in [proverif/unlinkability.md](proverif/unlinkability.md)
+and [tamarin/README.md](tamarin/README.md). What was run, on ProVerif 2.05
+and Tamarin 1.12.0: five LU games and three TI games, on routes of two and
+three hops with one honest hop at every position, each as a `choice`
+equivalence. With the format as specified all eight come out true under an
+implicit-rejection KEM, an explicit-rejection KEM and a KEM that does not
+bind its ciphertext. Each broken variant fails a game it should: zero
+padding fails all three TI games, an HMAC without the routing info, without
+the associated data or without the ciphertext fails LU, no replay log fails
+LU and TI, and a KEM whose ciphertext leaks the secret fails everything.
+The tagging adversary, which ProVerif could not express, is a small Tamarin
+model with XOR built in: with the specified HMAC a blind bit flip of a
+forwarded field is proved impossible, and with the routing info left out of
+the HMAC Tamarin finds it.
+
+What this does not show. The routing info is four slots with one frame per
+slot, so frame lengths, BigSize and bit-level changes inside the
+equivalences are outside the model. There is one challenge and one honest
+hop in each game, and routes stop at three hops. For the three HMAC variants
+the TI games end with "cannot be proved" and no trace, which says nothing
+either way; LU catches all three. The Tamarin model needs two restrictions
+to terminate (one packet from the origin node, and the honest hop only
+processes secrets the origin node encapsulated), and a richer version with
+the full frame did not finish. As everywhere in this plan, the result is
+about an abstraction with ideal primitives and is not a proof that the
+scheme is secure.
+
 ### 4. Computational: the combiner and the reduction (P9, then P5, P6)
 
 P9 first. The claim is from Giacon, Heuer and Poettering and the proof is

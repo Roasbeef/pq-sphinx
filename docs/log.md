@@ -370,3 +370,17 @@ the slowdown to circl.
 Pages: README, architecture, index, next, wiki/schemes/ml-kem,
 wiki/schemes/kaiburr, wiki/concepts/kem-interface,
 wiki/implementation/code-map, wiki/implementation/testing, log.
+
+## [2026-12-05] change | Step 3 of the formal plan: unlinkability
+
+Layer unlinkability and tail indistinguishability as ProVerif equivalences
+(eight games, nine protocol and KEM variants), a model with two honest hops,
+a KEM that does not bind its ciphertext, and a Tamarin model of the tagging
+adversary with XOR. Rerun on 2026-12-05 before committing:
+`docs/formal/proverif/run-step3.sh` 77 of 77 ok, `make proverif` six of six
+ok, `docs/formal/tamarin/run.sh` two of two ok. No weakness in the format
+was found. The limits are listed in the plan's step 3; nothing here is a
+proof that the scheme is secure. New make targets: `proverif-step3` and
+`tamarin`.
+Pages: formal/plan, formal/proverif/README, formal/proverif/unlinkability,
+formal/tamarin/README, README, next, index.
