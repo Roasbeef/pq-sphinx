@@ -297,3 +297,14 @@ README and one docstring quoted the `packBits` comment as it was before it
 was corrected. One suggestion was not taken: dropping two assertions from
 `TestKaiburrParameters` that other tests also cover.
 Pages: formal/lean/PqKaiburr/README.
+
+## [2026-12-05] change | Handoff re-baselined after the Kaiburr merge
+
+`docs/next.md` now names `main` at `5c653a6` as its baseline, lists the
+uncommitted step 3 files as in flight with a warning that none of their
+results is verified, and carries a recommended order for what remains:
+finish and verify unlinkability, then the route blinding design note, with
+benchmarks beside it. The order is marked as a recommendation, since the
+owner has not ruled on it. Exit criteria were added to the benchmark and
+route blinding items.
+Pages: next.

@@ -1,8 +1,8 @@
 # Current handoff
 
-Written 2026-12-05 against the `kaiburr-go` branch, on top of `main` at
-`dfa2ba6`. Every claim below was checked against that tree on that
-date; re-baseline it, do not carry it forward.
+Written 2026-12-05 against `main` at `5c653a6`, which is pushed. Every
+claim below was checked against that tree on that date; re-baseline it, do
+not carry it forward.
 
 ## Where it is
 
@@ -132,14 +132,39 @@ Check these before starting anything, since another session may hold them.
 
 - **Combiner decision**, <https://github.com/Roasbeef/pq-sphinx/issues/1>.
   Open, nobody working on it.
+- **Step 3 of the formal plan, unlinkability** (item 7 below). Work was in
+  progress when this was written and none of it is committed. Its files are
+  untracked in the working tree: `equiv-*.pvl`, `lu*.pv`, `ti*.pv`,
+  `two-honest.pv`, `kem-leaky.pvl`, `kem-malleable.pvl`,
+  `broken-mac-no-ct.pvl`, `gen-games.py` and `run-step3.sh` under
+  `docs/formal/proverif/`, and `docs/formal/tamarin/`. Nothing on this page
+  or in the plan reports a result from them, because none has been
+  verified. Before relying on any of it, run its runner, read the results
+  against its claims, and check that each broken variant fails the property
+  it should. Do not start a second attempt at step 3 without looking there
+  first.
 
 ## Next, in order
 
 The owner set this order on 2026-12-05: the ProVerif model, then Kaiburr.
-Both are done. The owner has not ordered the items after them. The next
-candidates are item 3 (the Goose spike) and item 7 (step 3, unlinkability).
+Both are done and merged. The owner has not ordered the items after them.
+The numbering below is the order the items were written in, not a ranking.
 
-1. **Kaiburr in Go.** Done on the `kaiburr-go` branch on 2026-12-05.
+What follows is a recommendation, not a ruling. Item 7 (unlinkability) is
+already in flight and should be finished and verified first, since it is
+the last check that can still find a flaw in the format itself. After it,
+the item with the most riding on it is item 5, the route blinding design
+note. It is the one piece of BOLT 4 this format has no answer for, and it
+is the most likely remaining source of a wire format change, which would
+invalidate the test vectors and whatever is built on them. That is the same
+reason the owner gave for doing the ProVerif model before Kaiburr. Item 4
+(benchmarks) is small, depends on nothing, and can run beside it. With
+Kaiburr implemented, its numbers are what the owner needs for the open
+choice of mandatory suite and `max_hops`, and that choice is what item 6
+waits on. Item 3 (the Goose spike) strengthens results that already exist
+and changes no decision, so it ranks below these.
+
+1. **Kaiburr in Go.** Done and merged to `main` on 2026-12-05.
    `kem/lattice.go` is a rank-generic ML-KEM and `kem/kaiburr.go` has the
    three sets, all with du = dv = 12, in `kem.All()`. At k = 3 and 4 with
    ML-KEM's noise and compression it equals circl on 50 seeds and
@@ -194,10 +219,20 @@ candidates are item 3 (the Goose spike) and item 7 (step 3, unlinkability).
    the replay-log item below. All of this is from the README as read on
    2026-12-05.
 4. **Benchmarks.** `NewPacket` and `Process` per scheme, against
-   lightning-onion on the same machine. The spec makes no performance claim
-   yet because nothing has been measured.
+   lightning-onion on the same machine, and `Encapsulate` and `Decapsulate`
+   per scheme in `kem`. The spec makes no performance claim yet because
+   nothing has been measured, and that now includes the Kaiburr sets, whose
+   Go code is unoptimized. Exit: a table in the wiki copied from
+   `go test -bench` output, with the machine named, and the per-hop cost of
+   each candidate suite stated next to its size.
 5. **Route blinding.** Design note first. Blinded paths use the blinding
-   this format removes, so this is new design and not a port.
+   this format removes, so this is new design and not a port. Exit: a note
+   under `docs/` that states what a blinded path has to hide and from whom,
+   gives at least two constructions that work with a KEM (for instance
+   per-hop KEM keys published by the recipient, or the recipient
+   pre-building the tail of the onion), says what each costs in bytes per
+   hop against the size tables, and says plainly whether either needs a
+   change to the packet format in the spec. Nothing has been designed yet.
 6. **Suite registry.** Once the owner picks: version bytes in the spec, a
    `Suite` table in the code, vectors regenerated.
 7. **Unlinkability in ProVerif or Tamarin.** Step 3 of the formal plan:
