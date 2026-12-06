@@ -1,0 +1,17 @@
+(* BROKEN ON PURPOSE. A KEM with implicit rejection whose ciphertext
+   reveals the secret to anyone. This is the broken variant for payload
+   secrecy (P5). In the trace model of sphinx.pv the same idea did not
+   terminate; in the equivalence games it does. *)
+
+fun pk(skey): pkey.
+fun encap(pkey, rand): bitstring.
+fun kemss(pkey, rand): shared.
+fun rej(skey, bitstring): shared.
+
+reduc forall k: pkey, r: rand; leak(encap(k, r)) = kemss(k, r).
+
+fun decap(skey, bitstring): shared
+reduc forall sk: skey, r: rand;
+        decap(sk, encap(pk(sk), r)) = kemss(pk(sk), r)
+otherwise forall sk: skey, ct: bitstring;
+        decap(sk, ct) = rej(sk, ct).

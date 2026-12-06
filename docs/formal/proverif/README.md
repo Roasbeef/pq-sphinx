@@ -171,11 +171,20 @@ the adversary can compute the secret from the randomness.
 ## What is not here
 
 - Layer unlinkability and tail indistinguishability (P6, P7). They are
-  equivalences, and are step 3 of the plan. The honest hop here already
-  processes any packet under any associated data, which is the oracle those
-  games need.
+  equivalences, step 3 of the plan, and have their own models in this
+  directory; see below.
 - The bounded path (P11) and wrap resistance (P12). Both depend on lengths
   and on the stream cipher as more than a black box.
 - Anything about the hybrid combiner (P9), which is a computational
   question.
 - A crash between recording a tag and forwarding. That is step 5.
+
+## Step 3
+
+The unlinkability games, a route through two honest hops, a KEM that does
+not bind its ciphertext, and a broken variant for payload secrecy are in
+the same directory, with their own primitives, runner and expected results.
+[unlinkability.md](unlinkability.md) describes them, including the answer
+to two gaps listed above: the HMAC's coverage of the ciphertext, and a
+broken variant for P5 that terminates. The files above are unchanged by
+that work, and `run.sh` checks the same six variants it did.

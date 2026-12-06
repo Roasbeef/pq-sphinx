@@ -1,0 +1,2 @@
+A trace has been found.
+RESULT Observational equivalence cannot be proved.

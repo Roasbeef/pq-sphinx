@@ -1,0 +1,16 @@
+(* BROKEN ON PURPOSE. The hop keeps no replay log. *)
+
+(* The packet HMAC. As specified. *)
+letfun pmac(k: key, v: bitstring, ct: bitstring, ri: bitstring,
+            ad: bitstring) =
+    mac(k, (v, ct, ri, ad)).
+
+(* The bytes the origin node writes where the route does not reach. The game
+   draws a fresh name for each and passes it through here. As specified,
+   they are random. *)
+letfun padding(q: bitstring) = q.
+
+(* What the hop does with the replay log's entry for the challenge after
+   taking it. Here it is put back, so a later packet with the same secret is
+   processed. *)
+let Relog(x: bitstring) = out(logtok, x).

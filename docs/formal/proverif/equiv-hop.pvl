@@ -1,0 +1,80 @@
+(* The honest hop and the origin node's construction, shared by the
+   unlinkability games lu*.pv and ti*.pv. Loaded after equiv-prims.pvl, a
+   KEM library and a protocol library. *)
+
+(* The honest hop's long-term key. Every other key in the games is one the
+   adversary supplies as a secret key, so it is corrupt. *)
+free skH: skey [private].
+
+(* The routing info is four slots, and every frame fills one, so a route of
+   n hops leaves 4 - n slots of padding at the final hop and puts n - 1
+   slots of filler after them. Building a packet follows "Packet
+   construction" step 5 at slot granularity: shift right by one slot,
+   write the frame at the front, encrypt each slot under the hop's key at
+   its position. *)
+
+(* The routing info for a hop that is not the last, given its frame and the
+   routing info of the next hop. The next hop's last slot falls off the
+   end; the filler stands in for it. *)
+letfun wrap(k: key, f: bitstring, nb: bitstring) =
+    let (b1: bitstring, b2: bitstring, b3: bitstring, b4: bitstring) = nb in
+    (enc(k, i1, f), enc(k, i2, b1), enc(k, i3, b2), enc(k, i4, b3)).
+
+(* The final hop's routing info on a one-hop route: its frame and three
+   slots of padding. *)
+letfun last1(k: key, f: bitstring, q1: bitstring, q2: bitstring,
+             q3: bitstring) =
+    (enc(k, i1, f), enc(k, i2, q1), enc(k, i3, q2), enc(k, i4, q3)).
+
+(* On a two-hop route: two slots of padding, then one slot of filler, which
+   is the keystream the first hop (key ka) appends. Writing it in the
+   clear is step 5.4, overwriting the tail with the filler after the XOR. *)
+letfun last2(k: key, f: bitstring, q1: bitstring, q2: bitstring,
+             ka: key) =
+    (enc(k, i1, f), enc(k, i2, q1), enc(k, i3, q2), dec(ka, i5, zero)).
+
+(* On a three-hop route: one slot of padding, then the keystream of the
+   first hop as the second hop leaves it, then the keystream of the
+   second hop. *)
+letfun last3(k: key, f: bitstring, q1: bitstring, ka: key, kb: key) =
+    (enc(k, i1, f), enc(k, i2, q1), dec(kb, i4, dec(ka, i5, zero)),
+     dec(kb, i5, zero)).
+
+(* The honest hop, which is also the game's processing oracle. It takes any
+   packet under any associated data and follows "Onion decryption": the
+   version, decapsulation, the HMAC before anything is decrypted, the
+   frame parse, then forwarding the remaining slots with one slot of its
+   own keystream appended.
+
+   chal is the challenge packet with its associated data, chss the secret
+   it carries, and mapped what the game says the hop outputs for it. The
+   first packet that passes the HMAC under chss takes the replay log's
+   entry. If that packet is bit for bit the challenge, the hop outputs
+   mapped; otherwise it is processed like any other packet. Packets under
+   any other secret are processed with no replay check at all, which only
+   gives the adversary more answers.
+
+   A final hop outputs nothing, which is what an observer of the packet
+   layer sees. *)
+let Hop(chal: bitstring, chss: shared, mapped: bitstring) =
+    in(c, (p: bitstring, ad: bitstring));
+    let (v: bitstring, ct: bitstring, ri: bitstring, hm: bitstring) = p in
+    let (s1: bitstring, s2: bitstring, s3: bitstring, s4: bitstring) = ri in
+    if v = ver then
+    let ss = decap(skH, ct) in
+    if hm = pmac(mu(ss), v, ct, ri, ad) then
+    let k = rho(ss) in
+    let frame(pl: bitstring, nh: bitstring, nct: bitstring) =
+        dec(k, i1, s1) in
+    let fwd = (ver, nct, (dec(k, i2, s2), dec(k, i3, s3), dec(k, i4, s4),
+                          dec(k, i5, zero)), nh) in
+    if ss = chss then (
+        in(logtok, x: bitstring);
+        if (p, ad) = chal && x = fresh0 then (
+            out(c, mapped) | Relog(used)
+        ) else (
+            (if nh <> zero then out(c, fwd)) | Relog(x)
+        )
+    ) else (
+        if nh <> zero then out(c, fwd)
+    ).

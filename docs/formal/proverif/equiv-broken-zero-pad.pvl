@@ -1,0 +1,16 @@
+(* BROKEN ON PURPOSE. The origin node pads with zeros, the path-length leak
+   of Kuhn, Beck and Strufe. *)
+
+(* The packet HMAC. As specified. *)
+letfun pmac(k: key, v: bitstring, ct: bitstring, ri: bitstring,
+            ad: bitstring) =
+    mac(k, (v, ct, ri, ad)).
+
+(* The bytes the origin node writes where the route does not reach. The game
+   draws a fresh name for each and passes it through here. Here they are all
+   zero. *)
+letfun padding(q: bitstring) = zero.
+
+(* What the hop does with the replay log's entry for the challenge after
+   taking it. Nothing: the entry stays. *)
+let Relog(x: bitstring) = 0.

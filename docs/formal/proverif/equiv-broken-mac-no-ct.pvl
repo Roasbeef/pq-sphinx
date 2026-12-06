@@ -1,0 +1,17 @@
+(* BROKEN ON PURPOSE. The packet HMAC leaves out the ciphertext. Run it with
+   kem-malleable.pvl, since with a KEM that binds one ciphertext to one
+   secret the omission changes nothing. *)
+
+(* The packet HMAC. Without the ciphertext. *)
+letfun pmac(k: key, v: bitstring, ct: bitstring, ri: bitstring,
+            ad: bitstring) =
+    mac(k, (v, ri, ad)).
+
+(* The bytes the origin node writes where the route does not reach. The game
+   draws a fresh name for each and passes it through here. As specified,
+   they are random. *)
+letfun padding(q: bitstring) = q.
+
+(* What the hop does with the replay log's entry for the challenge after
+   taking it. Nothing: the entry stays. *)
+let Relog(x: bitstring) = 0.

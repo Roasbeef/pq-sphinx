@@ -1,6 +1,6 @@
 # Gates for this repository. docs/execution.md says when to run which.
 
-.PHONY: check fmt-check vet test race fuzz bench sizes vectors doc-check lean lean-vectors proverif
+.PHONY: check fmt-check vet test race fuzz bench sizes vectors doc-check lean lean-vectors proverif proverif-step3 tamarin
 
 # The full gate. Run before calling any change done.
 check: fmt-check vet race doc-check
@@ -58,3 +58,12 @@ lean-vectors:
 # expected files. Needs ProVerif; not part of check. Takes about two minutes.
 proverif:
 	@bash docs/formal/proverif/run.sh
+
+# Runs the step 3 unlinkability games, 77 ProVerif jobs. Takes about nine
+# minutes, so it is not part of check or of proverif.
+proverif-step3:
+	@bash docs/formal/proverif/run-step3.sh
+
+# Proves the lemmas of the Tamarin tagging model, as specified and broken.
+tamarin:
+	@bash docs/formal/tamarin/run.sh

@@ -1,0 +1,43 @@
+A trace has been found.
+RESULT not (event(Accept(pk(skH1[]),s,p,a,h,t)) && event(Built(cfg12,s,p,a,h,t))) is false.
+A trace has been found.
+RESULT not (event(Accept(pk(skH2[]),s,p,a,h,t)) && event(Built(cfg12,s,p,a,h,t))) is false.
+A trace has been found.
+RESULT not (event(Accept(pk(skH1[]),s,p,a,h,t)) && event(Built(cfg21,s,p,a,h,t))) is false.
+A trace has been found.
+RESULT not (event(Accept(pk(skH2[]),s,p,a,h,t)) && event(Built(cfg21,s,p,a,h,t))) is false.
+A trace has been found.
+RESULT not (event(Accept(pk(skH1[]),s,p,a,h,t)) && event(Built(cfg1X2,s,p,a,h,t))) is false.
+A trace has been found.
+RESULT not (event(Accept(pk(skH2[]),s,p,a,h,t)) && event(Built(cfg1X2,s,p,a,h,t))) is false.
+A trace has been found.
+RESULT not (event(Accept(pk(skH1[]),s,p,a,h,t)) && event(Built(cfgX12,s,p,a,h,t))) is false.
+A trace has been found.
+RESULT not (event(Accept(pk(skH2[]),s,p,a,h,t)) && event(Built(cfgX12,s,p,a,h,t))) is false.
+A trace has been found.
+RESULT not (event(Accept(pk(skH1[]),s,p,a,h,t)) && event(Built(cfg12X,s,p,a,h,t))) is false.
+A trace has been found.
+RESULT not (event(Accept(pk(skH2[]),s,p,a,h,t)) && event(Built(cfg12X,s,p,a,h,t))) is false.
+A trace has been found.
+RESULT event(Accept(k_20,s,p,a,h,t)) && event(Built(g,s,p2,a2,h2,t2)) ==> p = p2 && a = a2 && h = h2 && t = t2 is false.
+A trace has been found.
+A trace has been found.
+A trace has been found.
+A trace has been found.
+RESULT event(Accept(pk(skH1[]),kemss(pk(skH1[]),r),p,a,h,t)) ==> event(Built(g,kemss(pk(skH1[]),r),p,a,h,t)) || attacker(r) cannot be proved.
+A trace has been found.
+A trace has been found.
+A trace has been found.
+A trace has been found.
+RESULT event(Accept(pk(skH2[]),kemss(pk(skH2[]),r),p,a,h,t)) ==> event(Built(g,kemss(pk(skH2[]),r),p,a,h,t)) || attacker(r) cannot be proved.
+RESULT not attacker(p1r12[]) is true.
+RESULT not attacker(p2r12[]) is true.
+RESULT not attacker(p1r21[]) is true.
+RESULT not attacker(p2r21[]) is true.
+RESULT not attacker(p1r1X2[]) is true.
+RESULT not attacker(p2r1X2[]) is true.
+RESULT not attacker(p1rX12[]) is true.
+RESULT not attacker(p2rX12[]) is true.
+RESULT not attacker(p1r12X[]) is true.
+RESULT not attacker(p2r12X[]) is true.
+RESULT event(Forward(k_20,s,n,r))@i && event(Forward(k_20,s,n2,r2))@j ==> i = j is true.

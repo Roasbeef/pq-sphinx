@@ -1,0 +1,21 @@
+(* A KEM with implicit rejection that does not bind the ciphertext to the
+   secret: anyone can turn a ciphertext into a second one, maul(ct), that
+   decapsulates to the same secret. The KEM requirements in the
+   specification rule this out. It exists so that the HMAC's coverage of
+   the ciphertext is tested: with the KEMs in kem-implicit.pvl and
+   kem-explicit.pvl, removing the ciphertext from the HMAC changes no
+   result, because no second ciphertext for a secret exists. *)
+
+fun pk(skey): pkey.
+fun encap(pkey, rand): bitstring.
+fun kemss(pkey, rand): shared.
+fun rej(skey, bitstring): shared.
+fun maul(bitstring): bitstring.
+
+fun decap(skey, bitstring): shared
+reduc forall sk: skey, r: rand;
+        decap(sk, encap(pk(sk), r)) = kemss(pk(sk), r)
+otherwise forall sk: skey, r: rand;
+        decap(sk, maul(encap(pk(sk), r))) = kemss(pk(sk), r)
+otherwise forall sk: skey, ct: bitstring;
+        decap(sk, ct) = rej(sk, ct).

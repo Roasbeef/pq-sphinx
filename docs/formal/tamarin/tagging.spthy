@@ -1,0 +1,139 @@
+/*
+ * The tagging adversary against KEM Sphinx, with the stream cipher as XOR.
+ *
+ * ProVerif could not express flipping bits of an encrypted field whose
+ * contents the adversary does not know: the rule for it made saturation
+ * diverge. Tamarin has XOR as a built-in equational theory, so here a field
+ * of the routing info is its contents XOR a keystream, and the adversary
+ * can XOR any value it likes into it.
+ *
+ * The model keeps only what the question needs. The honest hop H receives
+ * a packet whose routing info holds one field H does not read: the part
+ * addressed to the hops after it. The origin node puts a fresh name there,
+ * so nobody but the origin node knows it, and encrypts it under H's
+ * keystream. H checks the HMAC, removes its keystream, and forwards the
+ * field. H's own frame, the next ciphertext and next_hmac, and the filler
+ * are left out; the ProVerif models have those.
+ *
+ * The question is the one a tagging attack asks: can the adversary change
+ * the packet on its way into H so that H forwards the field XOR a nonzero
+ * value of the adversary's choosing, without knowing the field? With the
+ * HMAC as specified the answer should be no; with the routing info left out
+ * of the HMAC (run with -D=NORI) it should be yes.
+ *
+ * Run it through run.sh.
+ */
+
+theory Tagging
+begin
+
+builtins: xor, asymmetric-encryption
+
+/*
+ * mac is HMAC-SHA256, rho and mu the key derivations, and ks(k, pos) the
+ * keystream under key k at position pos.
+ */
+functions: mac/2, ks/2, rho/1, mu/1
+
+/*
+ * The packet HMAC's input: the ciphertext, the routing info and the
+ * associated data. The version is left out, as there is one.
+ */
+#ifdef NORI
+macros: pin(ct, s, ad) = <ct, ad>
+#else
+macros: pin(ct, s, ad) = <ct, s, ad>
+#endif
+
+restriction Neq:
+  "All x y #i. Neq(x, y) @ i ==> not (x = y)"
+
+/* There is one honest hop H. */
+restriction OneHonest:
+  "All #i #j. HonestKey() @ i & HonestKey() @ j ==> #i = #j"
+
+/*
+ * The origin node builds one packet. Without this restriction and the next
+ * one, the lemmas did not finish; see the README.
+ */
+restriction OneOrigin:
+  "All #i #j. Origin() @ i & Origin() @ j ==> #i = #j"
+
+/*
+ * H processes only packets whose secret the origin node encapsulated. A
+ * packet under a secret the adversary encapsulated itself is one it could
+ * process without H, so leaving those out removes nothing from what the
+ * adversary can learn.
+ */
+restriction OnlyOriginSecrets:
+  "All s #i. HopSecret(s) @ i ==> Ex #j. OriginSecret(s) @ j & #j < #i"
+
+/* The replay log: H processes at most one packet per secret. */
+restriction ReplayLog:
+  "All s #i #j. Record(s) @ i & Record(s) @ j ==> #i = #j"
+
+rule HonestKey:
+    [ Fr(~sk) ]
+  --[ HonestKey() ]->
+    [ !SkH(~sk), Out(pk(~sk)) ]
+
+/*
+ * The KEM is public-key encryption of a fresh secret, which binds one
+ * ciphertext to one secret. The associated data is the adversary's.
+ */
+rule Origin:
+  let
+    ctH = aenc(~sH, pk(skH))
+    sH = ~rest XOR ks(rho(~sH), '2')
+    hH = mac(mu(~sH), pin(ctH, sH, ad))
+  in
+    [ !SkH(skH), In(ad), Fr(~sH), Fr(~rest) ]
+  --[ Origin(), OriginSecret(~sH), Built(~sH, ~rest) ]->
+    [ Out(<ctH, sH, hH>), !Rest(~sH, ~rest) ]
+
+/*
+ * The honest hop: decapsulate, check the HMAC, record the secret in the
+ * replay log, remove its keystream and forward. The HMAC check is the
+ * pattern on the input.
+ */
+rule Hop:
+  let
+    ct = aenc(ss, pk(skH))
+    fwd = s XOR ks(rho(ss), '2')
+  in
+    [ !SkH(skH), In(<ct, s, mac(mu(ss), pin(ct, s, ad)), ad>) ]
+  --[ HopSecret(ss), Record(ss), Forward(ss, fwd) ]->
+    [ Out(fwd), !Forwarded(ss, fwd) ]
+
+/*
+ * The adversary's test for a tag: what H forwarded is what the origin node
+ * built, XOR a nonzero value d that the adversary supplies.
+ */
+rule CheckFlip:
+    [ !Rest(s, a), !Forwarded(s, a XOR d), In(d) ]
+  --[ Neq(d, zero), FlipSeen(s, a, d) ]->
+    [ ]
+
+/* Sanity: H forwards what the origin node built. */
+lemma sanity_forward:
+  exists-trace
+  "Ex s a #i #j. Forward(s, a) @ i & Built(s, a) @ j"
+
+/* What H forwards is exactly what the origin node built. */
+lemma forward_integrity:
+  "All s a #i. Forward(s, a) @ i ==> (Ex #j. Built(s, a) @ j)"
+
+/*
+ * The adversary does not know the field before H forwards it, so a flip
+ * found below is blind.
+ */
+lemma rest_unknown_before_forward:
+  "All s a #i #l. Built(s, a) @ i & K(a) @ l ==>
+     Ex f #k. Forward(s, f) @ k & #k < #l"
+
+/* The tagging attack: H forwards the field with the adversary's d in it. */
+lemma blind_flip:
+  exists-trace
+  "Ex s a d #j. FlipSeen(s, a, d) @ j"
+
+end

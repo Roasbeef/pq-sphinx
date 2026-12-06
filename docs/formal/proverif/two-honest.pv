@@ -1,0 +1,135 @@
+(* KEM Sphinx with two honest hops, each with its own long-term key and
+   replay log, on routes that pass through both. Everything else is as in
+   sphinx.pv, except that failure messages are left out. Run it through
+   run-step3.sh, which loads the same libraries as run.sh does. *)
+
+free skH1, skH2: skey [private].
+
+(* One constant per route shape. The letters name the hops in order: 1 and
+   2 are the honest hops, X is a hop whose key the adversary chose. *)
+const cfg12, cfg21, cfg1X2, cfgX12, cfg12X: config.
+
+(* Routes on which the adversary picks every key and every payload. *)
+const any2, any3: config.
+
+event Built(config, shared, bitstring, bitstring, bitstring, bitstring).
+
+(* The honest hop with this public key accepted a packet. *)
+event Accept(pkey, shared, bitstring, bitstring, bitstring, bitstring).
+
+(* The honest hop with this public key forwarded a packet. *)
+event Forward(pkey, shared, bitstring, bitstring).
+
+(* The payloads the origin node addresses to the honest hops. The first
+   digit is the hop, the rest names the route. *)
+free p1r12, p2r12, p1r21, p2r21, p1r1X2, p2r1X2, p1rX12, p2rX12, p1r12X,
+     p2r12X: bitstring [private].
+
+let Hop(sk: skey) =
+    in(c, (v: bitstring, ct: bitstring, ri: bitstring, hm: bitstring,
+           ad: bitstring));
+    if v = ver then
+    let ss = decap(sk, ct) in
+    if hm = pmac(mu(ss), v, ct, ri, ad) then
+    let frame(pl, nh, tail) = sdec(rho(ss), ri) in
+    new sid: session;
+    event Record(rtag(ss), sid);
+    event Accept(pk(sk), ss, pl, ad, nh, tail);
+    if nh <> zero then
+    let (nct: bitstring, rest: bitstring) = tail in
+    event Forward(pk(sk), ss, nct, rest);
+    out(c, (v, nct, rest, nh)).
+
+let Origin2(cfg: config, pkA: pkey, pkB: pkey, plA: bitstring,
+            plB: bitstring) =
+    in(c, ad: bitstring);
+    new rA: rand; new rB: rand; new pad: bitstring;
+    let ssA = kemss(pkA, rA) in
+    let ctA = encap(pkA, rA) in
+    let ssB = kemss(pkB, rB) in
+    let ctB = encap(pkB, rB) in
+    let riB = senc(rho(ssB), frame(plB, zero, pad)) in
+    let hB = pmac(mu(ssB), ver, ctB, riB, ad) in
+    let riA = senc(rho(ssA), frame(plA, hB, (ctB, riB))) in
+    let hA = pmac(mu(ssA), ver, ctA, riA, ad) in
+    event Built(cfg, ssB, plB, ad, zero, pad);
+    event Built(cfg, ssA, plA, ad, hB, (ctB, riB));
+    out(c, (ver, ctA, riA, hA)).
+
+let Origin3(cfg: config, pkA: pkey, pkB: pkey, pkC: pkey, plA: bitstring,
+            plB: bitstring, plC: bitstring) =
+    in(c, ad: bitstring);
+    new rA: rand; new rB: rand; new rC: rand; new pad: bitstring;
+    let ssA = kemss(pkA, rA) in
+    let ctA = encap(pkA, rA) in
+    let ssB = kemss(pkB, rB) in
+    let ctB = encap(pkB, rB) in
+    let ssC = kemss(pkC, rC) in
+    let ctC = encap(pkC, rC) in
+    let riC = senc(rho(ssC), frame(plC, zero, pad)) in
+    let hC = pmac(mu(ssC), ver, ctC, riC, ad) in
+    let riB = senc(rho(ssB), frame(plB, hC, (ctC, riC))) in
+    let hB = pmac(mu(ssB), ver, ctB, riB, ad) in
+    let riA = senc(rho(ssA), frame(plA, hB, (ctB, riB))) in
+    let hA = pmac(mu(ssA), ver, ctA, riA, ad) in
+    event Built(cfg, ssC, plC, ad, zero, pad);
+    event Built(cfg, ssB, plB, ad, hC, (ctC, riC));
+    event Built(cfg, ssA, plA, ad, hB, (ctB, riB));
+    out(c, (ver, ctA, riA, hA)).
+
+(* Sanity, expected false: on each route both honest hops accept a packet
+   the origin node built. *)
+query k: pkey, s: shared, p: bitstring, a: bitstring, h: bitstring,
+      t: bitstring;
+    event(Accept(pk(skH1), s, p, a, h, t)) && event(Built(cfg12, s, p, a, h, t)) ==> false;
+    event(Accept(pk(skH2), s, p, a, h, t)) && event(Built(cfg12, s, p, a, h, t)) ==> false;
+    event(Accept(pk(skH1), s, p, a, h, t)) && event(Built(cfg21, s, p, a, h, t)) ==> false;
+    event(Accept(pk(skH2), s, p, a, h, t)) && event(Built(cfg21, s, p, a, h, t)) ==> false;
+    event(Accept(pk(skH1), s, p, a, h, t)) && event(Built(cfg1X2, s, p, a, h, t)) ==> false;
+    event(Accept(pk(skH2), s, p, a, h, t)) && event(Built(cfg1X2, s, p, a, h, t)) ==> false;
+    event(Accept(pk(skH1), s, p, a, h, t)) && event(Built(cfgX12, s, p, a, h, t)) ==> false;
+    event(Accept(pk(skH2), s, p, a, h, t)) && event(Built(cfgX12, s, p, a, h, t)) ==> false;
+    event(Accept(pk(skH1), s, p, a, h, t)) && event(Built(cfg12X, s, p, a, h, t)) ==> false;
+    event(Accept(pk(skH2), s, p, a, h, t)) && event(Built(cfg12X, s, p, a, h, t)) ==> false.
+
+(* P4, integrity, at either honest hop. *)
+query g: config, k: pkey, s: shared, p: bitstring, a: bitstring,
+      h: bitstring, t: bitstring, p2: bitstring, a2: bitstring,
+      h2: bitstring, t2: bitstring;
+    event(Accept(k, s, p, a, h, t)) && event(Built(g, s, p2, a2, h2, t2))
+        ==> p = p2 && a = a2 && h = h2 && t = t2.
+
+(* P4, the other direction, at each honest hop. *)
+query g: config, r: rand, p: bitstring, a: bitstring, h: bitstring,
+      t: bitstring;
+    event(Accept(pk(skH1), kemss(pk(skH1), r), p, a, h, t))
+        ==> event(Built(g, kemss(pk(skH1), r), p, a, h, t)) || attacker(r);
+    event(Accept(pk(skH2), kemss(pk(skH2), r), p, a, h, t))
+        ==> event(Built(g, kemss(pk(skH2), r), p, a, h, t)) || attacker(r).
+
+(* P5, payload secrecy, for both honest hops on every route. *)
+query attacker(p1r12); attacker(p2r12); attacker(p1r21); attacker(p2r21);
+      attacker(p1r1X2); attacker(p2r1X2); attacker(p1rX12); attacker(p2rX12);
+      attacker(p1r12X); attacker(p2r12X).
+
+(* P8, replay safety, per honest hop. *)
+query k: pkey, s: shared, n: bitstring, r: bitstring, n2: bitstring,
+      r2: bitstring, i: time, j: time;
+    event(Forward(k, s, n, r))@i && event(Forward(k, s, n2, r2))@j ==> i = j.
+
+process
+    out(c, pk(skH1)) | out(c, pk(skH2))
+    | !Hop(skH1) | !Hop(skH2)
+    | !Origin2(cfg12, pk(skH1), pk(skH2), p1r12, p2r12)
+    | !Origin2(cfg21, pk(skH2), pk(skH1), p2r21, p1r21)
+    | !(in(c, (kX: pkey, qX: bitstring));
+        Origin3(cfg1X2, pk(skH1), kX, pk(skH2), p1r1X2, qX, p2r1X2))
+    | !(in(c, (kX: pkey, qX: bitstring));
+        Origin3(cfgX12, kX, pk(skH1), pk(skH2), qX, p1rX12, p2rX12))
+    | !(in(c, (kX: pkey, qX: bitstring));
+        Origin3(cfg12X, pk(skH1), pk(skH2), kX, p1r12X, p2r12X, qX))
+    | !(in(c, (kA: pkey, kB: pkey, qA: bitstring, qB: bitstring));
+        Origin2(any2, kA, kB, qA, qB))
+    | !(in(c, (kA: pkey, kB: pkey, kC: pkey, qA: bitstring, qB: bitstring,
+               qC: bitstring));
+        Origin3(any3, kA, kB, kC, qA, qB, qC))

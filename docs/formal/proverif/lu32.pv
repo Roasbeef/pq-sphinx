@@ -1,0 +1,59 @@
+(* Layer unlinkability, a route of 3 hops with the honest hop H at position
+   2: P1, H, P3.
+
+   Left world: the adversary is given the real onion oA1. Right world: it is
+   given oB1, the onion for the route P1, H, on which H is the final hop and
+   its payload is a fresh name. In both worlds the hop answers the challenge
+   with the packet H forwards in the real onion, oA3. Every other key, every
+   other payload and the associated data are the adversary's, and the same
+   in both worlds.
+
+   Written by gen-games.py; see README.md. *)
+
+process
+    out(c, pk(skH)) |
+    (
+        new rA1: rand;
+        new rA2: rand;
+        new rA3: rand;
+        new qA0: bitstring;
+        new qA1: bitstring;
+        new mX: bitstring;
+        new rB1: rand;
+        new rB2: rand;
+        new qB0: bitstring;
+        new qB1: bitstring;
+        new qB2: bitstring;
+        in(c, (sk1: skey, sk3: skey, pl1: bitstring, plH: bitstring,
+            pl3: bitstring, ad: bitstring)) [precise];
+        let ssA1 = kemss(pk(sk1), rA1) in
+        let ctA1 = encap(pk(sk1), rA1) in
+        let ssA2 = kemss(pk(skH), rA2) in
+        let ctA2 = encap(pk(skH), rA2) in
+        let ssA3 = kemss(pk(sk3), rA3) in
+        let ctA3 = encap(pk(sk3), rA3) in
+        let bA3 = last3(rho(ssA3), frame(pl3, zero, padding(qA0)),
+            padding(qA1), rho(ssA1), rho(ssA2)) in
+        let hA3 = pmac(mu(ssA3), ver, ctA3, bA3, ad) in
+        let bA2 = wrap(rho(ssA2), frame(plH, hA3, ctA3), bA3) in
+        let hA2 = pmac(mu(ssA2), ver, ctA2, bA2, ad) in
+        let bA1 = wrap(rho(ssA1), frame(pl1, hA2, ctA2), bA2) in
+        let hA1 = pmac(mu(ssA1), ver, ctA1, bA1, ad) in
+        let oA1 = (ver, ctA1, bA1, hA1) in
+        let oA2 = (ver, ctA2, bA2, hA2) in
+        let oA3 = (ver, ctA3, bA3, hA3) in
+        let ssB1 = kemss(pk(sk1), rB1) in
+        let ctB1 = encap(pk(sk1), rB1) in
+        let ssB2 = kemss(pk(skH), rB2) in
+        let ctB2 = encap(pk(skH), rB2) in
+        let bB2 = last2(rho(ssB2), frame(mX, zero, padding(qB0)),
+            padding(qB1), padding(qB2), rho(ssB1)) in
+        let hB2 = pmac(mu(ssB2), ver, ctB2, bB2, ad) in
+        let bB1 = wrap(rho(ssB1), frame(pl1, hB2, ctB2), bB2) in
+        let hB1 = pmac(mu(ssB1), ver, ctB1, bB1, ad) in
+        let oB1 = (ver, ctB1, bB1, hB1) in
+        let oB2 = (ver, ctB2, bB2, hB2) in
+        out(logtok, fresh0) |
+        out(c, choice[oA1, oB1]) |
+        !Hop((choice[oA2, oB2], ad), choice[ssA2, ssB2], oA3)
+    )

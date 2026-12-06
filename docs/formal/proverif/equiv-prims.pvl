@@ -1,0 +1,81 @@
+(* Primitives for the unlinkability models (step 3).
+
+   These replace prims.pvl for the equivalence games. The difference is the
+   routing info: here it is a tuple of four slots, each slot encrypted on
+   its own under a key and a position, so that the shift a hop performs,
+   the keystream it appends, and the filler the origin node predicts are
+   all in the model. In prims.pvl the routing info is one opaque term, and
+   a model built on that could not tell zero padding from random padding,
+   because it has no filler for the padding to be next to.
+
+   The KEM libraries kem-implicit.pvl, kem-explicit.pvl, kem-malleable.pvl
+   and kem-leaky.pvl are loaded after this file. *)
+
+type skey.
+type pkey.
+type rand.
+type key.
+type shared.
+
+(* A slot's position in the routing info: i1 to i4 for the four slots, and
+   i5 for the keystream a hop appends past the end. *)
+type pos.
+
+(* The public channel. The adversary controls it. *)
+free c: channel.
+
+(* The all-zero next_hmac that marks the final hop, and the all-zero bytes
+   a hop decrypts to extend the routing info. *)
+const zero: bitstring.
+
+(* The version byte of the one suite in the model. *)
+const ver: bitstring.
+
+(* Key derivation, as in prims.pvl. *)
+fun rho(shared): key.
+fun mu(shared): key.
+
+(* HMAC-SHA256 as an ideal MAC. *)
+fun mac(key, bitstring): bitstring.
+
+const i1, i2, i3, i4, i5: pos.
+
+(* The stream cipher on one slot. A real stream cipher is its own inverse,
+   so encryption and decryption are two names for one operation, and each
+   undoes the other. The second equation is what lets the origin node
+   compute the filler: the bytes a hop will append are dec of zero under
+   that hop's key, and the origin node places them where the next hops
+   will decrypt them back. Decryption never fails. A hop that decrypts a
+   slot it did not expect gets an irreducible term, and only the frame
+   parse can reject it. *)
+fun enc(key, pos, bitstring): bitstring.
+fun dec(key, pos, bitstring): bitstring.
+equation forall k: key, p: pos, m: bitstring; dec(k, p, enc(k, p, m)) = m.
+equation forall k: key, p: pos, m: bitstring; enc(k, p, dec(k, p, m)) = m.
+
+(* A decrypted frame: payload, next_hmac, next ciphertext. Every frame
+   fills exactly one slot. The final hop's frame has padding where the
+   ciphertext would be, since in the format its frame is shorter by the
+   ciphertext's length and the padding follows it. *)
+fun frame(bitstring, bitstring, bitstring): bitstring [data].
+
+(* The replay log, for the challenge's secret only. The game process puts
+   one message, fresh0, on this channel. The first run of the hop that
+   decapsulates the challenge's secret and passes the HMAC takes it. Under
+   the log as specified it is never put back, so every later packet that
+   carries that secret blocks. ProVerif's abstraction may let a message on
+   a private channel be received more than once; that can only add
+   behaviours, so a proof still holds, but it is also why some broken
+   variants come out "cannot be proved" with no trace. See the README. *)
+free logtok: channel [private].
+const fresh0, used: bitstring.
+
+(* What the game hands back when the challenge reaches an honest hop that
+   is the final one. *)
+const final: bitstring.
+
+(* When it cannot prove a biprocess diff-equivalent, ProVerif by default
+   goes on to search for a simplified biprocess. On the broken variants
+   that search ran for minutes after the trace had been found, so it is
+   turned off, and the result is the one ProVerif reports first. *)
+set simplifyProcess = false.

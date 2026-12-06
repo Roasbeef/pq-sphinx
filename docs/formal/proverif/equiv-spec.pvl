@@ -1,0 +1,17 @@
+(* The protocol as specified, for the equivalence games: the HMAC covers the
+   version, the ciphertext, the routing info and the associated data, the
+   padding is random, and the replay log never forgets. *)
+
+(* The packet HMAC. As specified. *)
+letfun pmac(k: key, v: bitstring, ct: bitstring, ri: bitstring,
+            ad: bitstring) =
+    mac(k, (v, ct, ri, ad)).
+
+(* The bytes the origin node writes where the route does not reach. The game
+   draws a fresh name for each and passes it through here. As specified,
+   they are random. *)
+letfun padding(q: bitstring) = q.
+
+(* What the hop does with the replay log's entry for the challenge after
+   taking it. Nothing: the entry stays. *)
+let Relog(x: bitstring) = 0.

@@ -1,0 +1,4 @@
+sanity_forward (exists-trace): verified
+forward_integrity (all-traces): falsified - found trace
+rest_unknown_before_forward (all-traces): verified
+blind_flip (exists-trace): verified
