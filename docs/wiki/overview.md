@@ -2,7 +2,7 @@
 title: Overview
 type: overview
 updated: 2026-12-05
-sources: [docs/raw/2026-12-05-delving-pq-lightning-bolt4-section.md, docs/raw/2026-12-05-eprint-papers.md, docs/raw/2026-12-05-owner-direction.md, packet.go, process.go, kem/kem.go, docs/formal/lean/README.md]
+sources: [docs/raw/2026-12-05-delving-pq-lightning-bolt4-section.md, docs/raw/2026-12-05-eprint-papers.md, docs/raw/2026-12-05-owner-direction.md, packet.go, process.go, kem/kem.go, docs/formal/lean/README.md, docs/formal/proverif/README.md]
 ---
 
 # Overview
@@ -32,7 +32,10 @@ standard library's ML-KEM, a set of committed
 test vector, which the failure path reproduces byte for byte. Three
 functional properties (the round trip, the filler, and parser safety) are
 proven in Lean over a hand-written model of the packet algebra; see the
-[Lean model](../formal/lean/README.md). Nothing about the scheme's security
+[Lean model](../formal/lean/README.md). Integrity, payload secrecy, replay
+safety and failure attribution are checked in a symbolic
+[ProVerif model](../formal/proverif/README.md) with ideal primitives, one
+honest hop and routes of one to three hops. Nothing about the scheme's security
 is proven, and no outside party has reviewed the code or the format. The
 [security properties](concepts/security-properties.md) page separates what is
 argued, what is tested and what is open.

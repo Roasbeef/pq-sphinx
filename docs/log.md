@@ -243,4 +243,9 @@ broken variants. `make proverif` runs all six and compares with
 `expected/`. No query found a problem with the format. The first version of
 the variant with the routing info outside the HMAC passed, which led to
 malleability rules for the stream cipher. Updated formal/plan, next, index,
-execution (ProVerif hazards) and the top-level README.
+execution (ProVerif hazards) and the top-level README. An independent
+review of the model found nothing wrong in its claims; it led to stating
+that the HMAC's coverage of the ciphertext and the version is not tested,
+to sanity queries for honest forwarding and for the adversary-chosen
+routes, and to a time limit per variant in the runner. Updated the wiki
+overview and security-properties pages.

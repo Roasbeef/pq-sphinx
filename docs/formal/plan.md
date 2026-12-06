@@ -389,6 +389,13 @@ the secret) each make ProVerif report the matching property false. No query
 found a problem with the format. There is no CI job, because the repository
 has no CI; the make target is the gate.
 
+An independent review found one more gap of the same kind as the routing
+info one, which the model cannot close: taking the ciphertext out of the
+HMAC changes no result, because the symbolic KEM already ties one ciphertext
+to one secret. The version is likewise untested, with one version in the
+model. So the model checks that `ad` and the routing info have to be under
+the HMAC, and is silent on the other two fields.
+
 Four things to carry into step 3. The replay log is in the model as an
 assumption (a tag is recorded by at most one run of the hop), so P8 here
 says the forward is guarded by the log and the tag is a function of the

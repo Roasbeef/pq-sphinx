@@ -2,7 +2,7 @@
 title: Security properties
 type: concept
 updated: 2026-12-05
-sources: [docs/formal/lean/README.md, packet.go, process.go, failure.go, kem/kem.go, kem/hybrid.go, kem/dhkem.go, packet_test.go, failure_test.go, kem/kem_test.go, docs/raw/2026-12-05-eprint-papers.md, docs/raw/2026-12-05-owner-direction.md]
+sources: [docs/formal/lean/README.md, docs/formal/proverif/README.md, packet.go, process.go, failure.go, kem/kem.go, kem/hybrid.go, kem/dhkem.go, packet_test.go, failure_test.go, kem/kem_test.go, docs/raw/2026-12-05-eprint-papers.md, docs/raw/2026-12-05-owner-direction.md]
 ---
 
 # Security properties
@@ -12,8 +12,12 @@ it has today. There are three levels: argued in prose, tested, and formally
 proven. As of 2026-12-05 only correctness has a proof, and it is functional:
 the round trip, the filler and parser safety (P1 to P3 of the plan) are
 proven in Lean over a hand-written model of the packet algebra
-([Lean model](../../formal/lean/README.md)). No security property is at the
-third level. The
+([Lean model](../../formal/lean/README.md)). A fourth kind of evidence sits
+between testing and proof: integrity, payload secrecy, replay safety and
+failure attribution are checked symbolically in ProVerif over a model with
+ideal primitives ([ProVerif model](../../formal/proverif/README.md)). That is
+a statement about an abstraction, not a proof about the scheme, so no security
+property is at the third level. The
 [formal plan](../../formal/plan.md) describes how to get there, following the
 owner's direction to use tools such as Lean, P, PlusCal and ProVerif
 ([owner direction](../sources/owner-direction.md)).
@@ -34,15 +38,25 @@ the ways listed on the [KEM Sphinx](kem-sphinx.md) page.
 | Property | Meaning | Status |
 |---|---|---|
 | Correctness | Every hop of an honestly built packet recovers its payload, and only the last is told it is final | Tested. Proven in Lean over a model |
-| Integrity | A hop releases no routing data from a modified packet | Tested for single-bit changes, argued in general |
-| Context binding | A packet is rejected under different associated data, at a different hop, or relabelled as another version | Tested |
-| Replay detection | A hop can recognize a packet it has processed | Tested, given a correct log |
+| Integrity | A hop releases no routing data from a modified packet | Tested for single-bit changes, argued in general. Checked symbolically in ProVerif over a model with ideal primitives |
+| Context binding | A packet is rejected under different associated data, at a different hop, or relabelled as another version | Tested. The associated-data case is checked symbolically in ProVerif over a model with ideal primitives |
+| Replay detection | A hop can recognize a packet it has processed | Tested, given a correct log. Checked symbolically in ProVerif over a model with ideal primitives, with the log as an assumption |
 | Link unlinkability | An observer of two links cannot match an incoming packet to an outgoing one by content | Argued. One weak test |
 | Route-length hiding | A hop learns nothing about its position or the route length beyond what BOLT 4 leaks | Argued. One test of the padding |
-| Confidentiality of payloads | Only the addressed hop reads its payload | Argued only |
+| Confidentiality of payloads | Only the addressed hop reads its payload | Argued. Checked symbolically in ProVerif over a model with ideal primitives |
 | Post-quantum security | The above hold against a quantum attacker | Argued, conditional on the KEM |
 | Hybrid robustness | A hybrid holds if either half does | Cited, not checked |
-| Failure attribution | The sender identifies the failing hop, and intermediate hops cannot | Correctness tested, including against BOLT 4's vector. Privacy argued |
+| Failure attribution | The sender identifies the failing hop, and intermediate hops cannot | Correctness tested, including against BOLT 4's vector. Checked symbolically in ProVerif over a model with ideal primitives. Privacy argued |
+
+The ProVerif model has limits, as its README states them. It has one honest
+hop and routes of one to three hops, and the adversary holds every other key.
+The KEM, the HMAC and the stream cipher are ideal and messages are terms, not
+bytes. The replay log is an assumption (a tag is recorded by at most one run of
+the hop), so the replay result says only that the forward is guarded by the
+log. Malleability of the stream cipher is partial: the adversary can replace a
+field whose contents it knows, one layer deep, but flipping bits of an unknown
+field is not expressed. The model says nothing about a quantum adversary or
+about unlinkability, which is a later step of the plan.
 
 ## Notes on each
 
