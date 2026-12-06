@@ -1,0 +1,14 @@
+(* A KEM with explicit rejection, as in a Diffie-Hellman KEM that rejects
+   an invalid point. Decapsulating anything that is not an encapsulation to
+   this key fails. *)
+
+fun pk(skey): pkey.
+fun encap(pkey, rand): bitstring.
+fun kemss(pkey, rand): shared.
+
+(* The secret an implicit rejection would return. This KEM never produces
+   it; it is declared so that the same queries apply to every KEM. *)
+fun rej(skey, bitstring): shared.
+
+reduc forall sk: skey, r: rand;
+        decap(sk, encap(pk(sk), r)) = kemss(pk(sk), r).

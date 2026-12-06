@@ -1,0 +1,25 @@
+RESULT not (event(Accept(s,p,a,h,t)) && event(Built(cfg11,s,p,a,h,t))) is false.
+RESULT not (event(Accept(s,p,a,h,t)) && event(Built(cfg21,s,p,a,h,t))) is false.
+RESULT not (event(Accept(s,p,a,h,t)) && event(Built(cfg22,s,p,a,h,t))) is false.
+RESULT not (event(Accept(s,p,a,h,t)) && event(Built(cfg31,s,p,a,h,t))) is false.
+RESULT not (event(Accept(s,p,a,h,t)) && event(Built(cfg32,s,p,a,h,t))) is false.
+RESULT not (event(Accept(s,p,a,h,t)) && event(Built(cfg33,s,p,a,h,t))) is false.
+RESULT not event(Forward(s,n,r)) is false.
+RESULT not event(Attributed(cfg11,kemss(pk(skH[]),r),m_1)) is false.
+RESULT not event(Attributed(cfg21,kemss(pk(skH[]),r),m_1)) is false.
+RESULT not event(Attributed(cfg22,kemss(pk(skH[]),r),m_1)) is false.
+RESULT not event(Attributed(cfg31,kemss(pk(skH[]),r),m_1)) is false.
+RESULT not event(Attributed(cfg32,kemss(pk(skH[]),r),m_1)) is false.
+RESULT not event(Attributed(cfg33,kemss(pk(skH[]),r),m_1)) is false.
+RESULT event(Accept(s,p,a,h,t)) && event(Built(g,s,p2,a2,h2,t2)) ==> p = p2 && a = a2 && h = h2 && t = t2 is true.
+RESULT event(Accept(kemss(pk(skH[]),r),p,a,h,t)) ==> event(Built(g,kemss(pk(skH[]),r),p,a,h,t)) || attacker(r) is true.
+RESULT not event(Accept(rej(k_22,x_1),p,a,h,t)) is true.
+RESULT not attacker(pl11[]) is true.
+RESULT not attacker(pl21[]) is true.
+RESULT not attacker(pl22[]) is true.
+RESULT not attacker(pl31[]) is true.
+RESULT not attacker(pl32[]) is true.
+RESULT not attacker(pl33[]) is true.
+RESULT not attacker(canary[]) is false.
+RESULT event(Forward(s,n,r))@i && event(Forward(s,n2,r2))@j ==> i = j is true.
+RESULT event(Attributed(g,kemss(pk(skH[]),r),m_1)) ==> event(HopFailed(kemss(pk(skH[]),r),m_1)) is false.

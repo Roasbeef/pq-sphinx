@@ -1,6 +1,6 @@
 # Gates for this repository. docs/execution.md says when to run which.
 
-.PHONY: check fmt-check vet test race fuzz sizes vectors doc-check lean lean-vectors
+.PHONY: check fmt-check vet test race fuzz sizes vectors doc-check lean lean-vectors proverif
 
 # The full gate. Run before calling any change done.
 check: fmt-check vet race doc-check
@@ -44,3 +44,8 @@ lean:
 # Rewrite the Lean model's vector data from testdata/vectors.json.
 lean-vectors:
 	go run ./docs/formal/lean/gen > docs/formal/lean/PqSphinxVectors/Data.lean
+
+# Run every variant of the ProVerif model and compare the results with the
+# expected files. Needs ProVerif; not part of check. Takes about two minutes.
+proverif:
+	@bash docs/formal/proverif/run.sh

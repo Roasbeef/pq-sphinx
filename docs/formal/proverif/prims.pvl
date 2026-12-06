@@ -1,0 +1,77 @@
+(* Primitives shared by every variant of the model.
+
+   Everything here is an ideal symbolic primitive. A stream cipher is
+   modelled as non-malleable symmetric encryption, so nothing in this model
+   speaks to XOR, to byte offsets, or to the filler; those are the Lean
+   model's subject. *)
+
+type skey.
+type pkey.
+type rand.
+type key.
+type config.
+
+(* The public channel. The adversary controls it. *)
+free c: channel.
+
+(* The all-zero next_hmac that marks the final hop. *)
+const zero: bitstring.
+
+(* The version byte of the one suite in the model. *)
+const ver: bitstring.
+
+(* A hop's shared secret. *)
+type shared.
+
+(* Key derivation: HMAC with a label as key and the shared as message. Each
+   label is its own one-way function. *)
+fun rho(shared): key.
+fun mu(shared): key.
+fun um(shared): key.
+fun ammag(shared): key.
+fun rtag(shared): bitstring.
+
+(* HMAC-SHA256 as an ideal MAC. *)
+fun mac(key, bitstring): bitstring.
+
+(* The stream cipher, as symmetric encryption. *)
+fun senc(key, bitstring): bitstring.
+reduc forall k: key, m: bitstring; sdec(k, senc(k, m)) = m.
+
+(* A decrypted frame: payload, next_hmac, and the bytes after it. For a
+   forwarding hop the tail is the next ciphertext and the rest of the
+   routing info. For the final hop it is the unused padding. *)
+fun frame(bitstring, bitstring, bitstring): bitstring [data].
+
+(* A failure message before encryption: the tag and the message. *)
+fun failmsg(bitstring, bitstring): bitstring [data].
+
+(* What a stream cipher lets anyone do to a ciphertext without the key. The
+   cipher XORs a keystream into the plaintext, so whoever knows the bytes of
+   one field can replace them with bytes of their choice.
+
+   Two things a real attacker can do are missing. Flipping bits of a field
+   whose contents are unknown is not expressed: a rule for it makes ProVerif
+   build ever larger terms and not terminate. And these rules are one layer
+   deep, where in the real format a change to the outer routing info also
+   changes the frames nested inside it. *)
+reduc forall k: key, p: bitstring, h: bitstring, t: bitstring, x: bitstring;
+        setPayload(senc(k, frame(p, h, t)), p, x) = senc(k, frame(x, h, t)).
+reduc forall k: key, p: bitstring, h: bitstring, t: bitstring, x: bitstring;
+        setHmac(senc(k, frame(p, h, t)), h, x) = senc(k, frame(p, x, t)).
+reduc forall k: key, p: bitstring, h: bitstring, t: bitstring, x: bitstring;
+        setTail(senc(k, frame(p, h, t)), t, x) = senc(k, frame(p, h, x)).
+reduc forall k: key, g: bitstring, m: bitstring, x: bitstring;
+        setFailTag(senc(k, failmsg(g, m)), g, x) = senc(k, failmsg(x, m)).
+reduc forall k: key, g: bitstring, m: bitstring, x: bitstring;
+        setFailMsg(senc(k, failmsg(g, m)), m, x) = senc(k, failmsg(g, x)).
+
+(* One run of the honest hop on one packet. *)
+type session.
+
+(* A run of the honest hop recorded a replay tag. Declared here so that a
+   variant library can constrain it. *)
+event Record(bitstring, session).
+
+(* A key everyone knows, used only by a broken variant. *)
+const weakkey: key.

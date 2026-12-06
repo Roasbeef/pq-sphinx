@@ -1,0 +1,10 @@
+(* BROKEN ON PURPOSE. The hop keeps no replay log. *)
+
+(* The packet HMAC. *)
+letfun pmac(k: key, v: bitstring, ct: bitstring, ri: bitstring,
+            ad: bitstring) =
+    mac(k, (v, ct, ri, ad)).
+
+(* The failure message's tag. *)
+letfun ftag(s: shared, m: bitstring) =
+    mac(um(s), m).

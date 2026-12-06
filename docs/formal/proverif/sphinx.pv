@@ -1,0 +1,253 @@
+(* KEM Sphinx as a protocol: one honest hop, an honest origin node that
+   routes through it, and an adversary who controls the network and every
+   other hop. Run it through run.sh, which supplies the libraries. *)
+
+(* The honest hop's long-term key. *)
+free skH: skey [private].
+
+(* One constant per route shape: cfgNJ is a route of N hops with the honest
+   hop at position J. *)
+const cfg11, cfg21, cfg22, cfg31, cfg32, cfg33: config.
+
+(* Routes of one, two and three hops on which the adversary picks every key
+   and every payload. It may put the honest hop's key anywhere, any number
+   of times. *)
+const any1, any2, any3: config.
+
+(* The origin node built a frame for the hop that shares this shared. *)
+event Built(config, shared, bitstring, bitstring, bitstring, bitstring).
+
+(* The honest hop accepted a packet: shared, payload, associated data,
+   next_hmac and tail. *)
+event Accept(shared, bitstring, bitstring, bitstring, bitstring).
+
+(* The honest hop forwarded the packet it accepted under this shared. *)
+event Forward(shared, bitstring, bitstring).
+
+(* The honest hop produced a failure message under this shared. *)
+event HopFailed(shared, bitstring).
+
+(* The origin node attributed a failure message to the hop that shares this
+   shared. *)
+event Attributed(config, shared, bitstring).
+
+(* The payloads the origin node addresses to the honest hop. *)
+free pl11, pl21, pl22, pl31, pl32, pl33: bitstring [private].
+
+(* A payload the origin node addresses to a hop whose key the adversary
+   chose. The adversary must be able to learn it; if it could not, the
+   secrecy queries would be passing for the wrong reason. *)
+free canary: bitstring [private].
+
+(* The honest hop. It processes any packet under any associated data, which
+   makes it the processing oracle of the anonymity games as well. *)
+let Hop() =
+    in(c, (v: bitstring, ct: bitstring, ri: bitstring, hm: bitstring,
+           ad: bitstring));
+    if v = ver then
+    let ss = decap(skH, ct) in
+    if hm = pmac(mu(ss), v, ct, ri, ad) then
+    let frame(pl, nh, tail) = sdec(rho(ss), ri) in
+    new sid: session;
+    event Record(rtag(ss), sid);
+    event Accept(ss, pl, ad, nh, tail);
+    (
+        (* Forward, unless this is the final hop. *)
+        if nh <> zero then
+        let (nct: bitstring, rest: bitstring) = tail in
+        event Forward(ss, nct, rest);
+        out(c, (v, nct, rest, nh))
+    ) | (
+        (* Fail the HTLC with a message of the adversary's choosing. *)
+        in(c, m: bitstring);
+        event HopFailed(ss, m);
+        out(c, senc(ammag(ss), failmsg(ftag(ss, m), m)))
+    ) | (
+        (* Pass a downstream failure back, under one more layer. *)
+        in(c, x: bitstring);
+        out(c, senc(ammag(ss), x))
+    ).
+
+(* A one-hop route. *)
+let Origin1(cfg: config, pkA: pkey, plA: bitstring) =
+    in(c, ad: bitstring);
+    new rA: rand; new pad: bitstring;
+    let ssA = kemss(pkA, rA) in
+    let ctA = encap(pkA, rA) in
+    let riA = senc(rho(ssA), frame(plA, zero, pad)) in
+    let hA = pmac(mu(ssA), ver, ctA, riA, ad) in
+    event Built(cfg, ssA, plA, ad, zero, pad);
+    out(c, (ver, ctA, riA, hA));
+    in(c, f: bitstring);
+    let failmsg(tA, mA) = sdec(ammag(ssA), f) in
+    if tA = ftag(ssA, mA) then
+    event Attributed(cfg, ssA, mA).
+
+(* A two-hop route. *)
+let Origin2(cfg: config, pkA: pkey, pkB: pkey, plA: bitstring,
+            plB: bitstring) =
+    in(c, ad: bitstring);
+    new rA: rand; new rB: rand; new pad: bitstring;
+    let ssA = kemss(pkA, rA) in
+    let ctA = encap(pkA, rA) in
+    let ssB = kemss(pkB, rB) in
+    let ctB = encap(pkB, rB) in
+    let riB = senc(rho(ssB), frame(plB, zero, pad)) in
+    let hB = pmac(mu(ssB), ver, ctB, riB, ad) in
+    let riA = senc(rho(ssA), frame(plA, hB, (ctB, riB))) in
+    let hA = pmac(mu(ssA), ver, ctA, riA, ad) in
+    event Built(cfg, ssB, plB, ad, zero, pad);
+    event Built(cfg, ssA, plA, ad, hB, (ctB, riB));
+    out(c, (ver, ctA, riA, hA));
+    in(c, f: bitstring);
+    let f1 = sdec(ammag(ssA), f) in
+    (
+        let failmsg(tA, mA) = f1 in
+        if tA = ftag(ssA, mA) then
+        event Attributed(cfg, ssA, mA)
+    ) | (
+        let failmsg(tB, mB) = sdec(ammag(ssB), f1) in
+        if tB = ftag(ssB, mB) then
+        event Attributed(cfg, ssB, mB)
+    ).
+
+(* A three-hop route. *)
+let Origin3(cfg: config, pkA: pkey, pkB: pkey, pkC: pkey, plA: bitstring,
+            plB: bitstring, plC: bitstring) =
+    in(c, ad: bitstring);
+    new rA: rand; new rB: rand; new rC: rand; new pad: bitstring;
+    let ssA = kemss(pkA, rA) in
+    let ctA = encap(pkA, rA) in
+    let ssB = kemss(pkB, rB) in
+    let ctB = encap(pkB, rB) in
+    let ssC = kemss(pkC, rC) in
+    let ctC = encap(pkC, rC) in
+    let riC = senc(rho(ssC), frame(plC, zero, pad)) in
+    let hC = pmac(mu(ssC), ver, ctC, riC, ad) in
+    let riB = senc(rho(ssB), frame(plB, hC, (ctC, riC))) in
+    let hB = pmac(mu(ssB), ver, ctB, riB, ad) in
+    let riA = senc(rho(ssA), frame(plA, hB, (ctB, riB))) in
+    let hA = pmac(mu(ssA), ver, ctA, riA, ad) in
+    event Built(cfg, ssC, plC, ad, zero, pad);
+    event Built(cfg, ssB, plB, ad, hC, (ctC, riC));
+    event Built(cfg, ssA, plA, ad, hB, (ctB, riB));
+    out(c, (ver, ctA, riA, hA));
+    in(c, f: bitstring);
+    let f1 = sdec(ammag(ssA), f) in
+    (
+        let failmsg(tA, mA) = f1 in
+        if tA = ftag(ssA, mA) then
+        event Attributed(cfg, ssA, mA)
+    ) | (
+        let f2 = sdec(ammag(ssB), f1) in
+        (
+            let failmsg(tB, mB) = f2 in
+            if tB = ftag(ssB, mB) then
+            event Attributed(cfg, ssB, mB)
+        ) | (
+            let failmsg(tC, mC) = sdec(ammag(ssC), f2) in
+            if tC = ftag(ssC, mC) then
+            event Attributed(cfg, ssC, mC)
+        )
+    ).
+
+(* Sanity: every route shape runs to acceptance at the honest hop, the hop
+   forwards, and a failure is attributed. Each of these is expected to be
+   false, which is how ProVerif reports that the event is reachable. *)
+query s: shared, p: bitstring, a: bitstring, h: bitstring, t: bitstring;
+    event(Accept(s, p, a, h, t)) && event(Built(cfg11, s, p, a, h, t))
+        ==> false;
+    event(Accept(s, p, a, h, t)) && event(Built(cfg21, s, p, a, h, t))
+        ==> false;
+    event(Accept(s, p, a, h, t)) && event(Built(cfg22, s, p, a, h, t))
+        ==> false;
+    event(Accept(s, p, a, h, t)) && event(Built(cfg31, s, p, a, h, t))
+        ==> false;
+    event(Accept(s, p, a, h, t)) && event(Built(cfg32, s, p, a, h, t))
+        ==> false;
+    event(Accept(s, p, a, h, t)) && event(Built(cfg33, s, p, a, h, t))
+        ==> false.
+
+query s: shared, n: bitstring, r: bitstring;
+    event(Forward(s, n, r)) ==> false.
+
+(* Sanity, also expected false: a failure is attributed to the honest hop
+   at each position, through as many layers as that position needs. *)
+query r: rand, m: bitstring;
+    event(Attributed(cfg11, kemss(pk(skH), r), m)) ==> false;
+    event(Attributed(cfg21, kemss(pk(skH), r), m)) ==> false;
+    event(Attributed(cfg22, kemss(pk(skH), r), m)) ==> false;
+    event(Attributed(cfg31, kemss(pk(skH), r), m)) ==> false;
+    event(Attributed(cfg32, kemss(pk(skH), r), m)) ==> false;
+    event(Attributed(cfg33, kemss(pk(skH), r), m)) ==> false.
+
+(* P4, integrity. If the origin node built a frame under a shared, the
+   honest hop accepts under that shared only that payload, that associated
+   data and that successor. *)
+query g: config, s: shared, p: bitstring, a: bitstring, h: bitstring,
+      t: bitstring, p2: bitstring, a2: bitstring, h2: bitstring,
+      t2: bitstring;
+    event(Accept(s, p, a, h, t)) && event(Built(g, s, p2, a2, h2, t2))
+        ==> p = p2 && a = a2 && h = h2 && t = t2.
+
+(* P4, the other direction. A packet the honest hop accepts was built by the
+   origin node for that hop, or by someone who knows the randomness of its
+   encapsulation, which is to say by whoever made the ciphertext. *)
+query g: config, r: rand, p: bitstring, a: bitstring, h: bitstring,
+      t: bitstring;
+    event(Accept(kemss(pk(skH), r), p, a, h, t))
+        ==> event(Built(g, kemss(pk(skH), r), p, a, h, t)) || attacker(r).
+
+(* And the hop never accepts under a secret that came from rejecting a
+   ciphertext. With the query above this covers every secret decap can
+   return. *)
+query k: skey, x: bitstring, p: bitstring, a: bitstring, h: bitstring,
+      t: bitstring;
+    event(Accept(rej(k, x), p, a, h, t)).
+
+(* P5, payload secrecy, for the honest hop at each position. *)
+query attacker(pl11).
+query attacker(pl21).
+query attacker(pl22).
+query attacker(pl31).
+query attacker(pl32).
+query attacker(pl33).
+
+(* Sanity: expected false. The adversary reads a payload sent to its own
+   key. *)
+query attacker(canary).
+
+(* P8, replay safety. The honest hop forwards at most once per shared. *)
+query s: shared, n: bitstring, r: bitstring, n2: bitstring, r2: bitstring,
+      i: time, j: time;
+    event(Forward(s, n, r))@i && event(Forward(s, n2, r2))@j ==> i = j.
+
+(* P10, failure attribution. A failure the origin node attributes to the
+   honest hop was produced by the honest hop, with that message. *)
+query g: config, r: rand, m: bitstring;
+    event(Attributed(g, kemss(pk(skH), r), m))
+        ==> event(HopFailed(kemss(pk(skH), r), m)).
+
+process
+    out(c, pk(skH))
+    | !Hop()
+    | !Origin1(cfg11, pk(skH), pl11)
+    | !(in(c, (kB: pkey, qB: bitstring));
+        Origin2(cfg21, pk(skH), kB, pl21, qB))
+    | !(in(c, (kA: pkey, qA: bitstring));
+        Origin2(cfg22, kA, pk(skH), qA, pl22))
+    | !(in(c, (kB: pkey, kC: pkey, qB: bitstring, qC: bitstring));
+        Origin3(cfg31, pk(skH), kB, kC, pl31, qB, qC))
+    | !(in(c, (kA: pkey, kC: pkey, qA: bitstring, qC: bitstring));
+        Origin3(cfg32, kA, pk(skH), kC, qA, pl32, qC))
+    | !(in(c, (kA: pkey, kB: pkey, qA: bitstring, qB: bitstring));
+        Origin3(cfg33, kA, kB, pk(skH), qA, qB, pl33))
+    | !(in(c, (kA: pkey, qA: bitstring));
+        Origin1(any1, kA, qA))
+    | !(in(c, kA: pkey);
+        Origin1(any1, kA, canary))
+    | !(in(c, (kA: pkey, kB: pkey, qA: bitstring, qB: bitstring));
+        Origin2(any2, kA, kB, qA, qB))
+    | !(in(c, (kA: pkey, kB: pkey, kC: pkey, qA: bitstring, qB: bitstring,
+               qC: bitstring));
+        Origin3(any3, kA, kB, kC, qA, qB, qC))

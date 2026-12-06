@@ -1,0 +1,17 @@
+(* The protocol as specified. The packet HMAC covers the version, the
+   ciphertext, the routing info and the associated data, the failure tag is
+   keyed from the hop's secret, and the hop keeps a replay log. *)
+
+(* The packet HMAC. *)
+letfun pmac(k: key, v: bitstring, ct: bitstring, ri: bitstring,
+            ad: bitstring) =
+    mac(k, (v, ct, ri, ad)).
+
+(* The failure message's tag. *)
+letfun ftag(s: shared, m: bitstring) =
+    mac(um(s), m).
+
+(* The replay log, as the assumption that it is atomic and never forgets:
+   a tag is recorded by at most one run of the hop. *)
+restriction t: bitstring, a: session, b: session;
+    event(Record(t, a)) && event(Record(t, b)) ==> a = b.

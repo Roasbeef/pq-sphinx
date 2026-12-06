@@ -1,0 +1,16 @@
+(* BROKEN ON PURPOSE. The failure tag is keyed with a public constant, not
+   with a key derived from the hop's secret. *)
+
+(* The packet HMAC. *)
+letfun pmac(k: key, v: bitstring, ct: bitstring, ri: bitstring,
+            ad: bitstring) =
+    mac(k, (v, ct, ri, ad)).
+
+(* The failure message's tag. *)
+letfun ftag(s: shared, m: bitstring) =
+    mac(weakkey, m).
+
+(* The replay log, as the assumption that it is atomic and never forgets:
+   a tag is recorded by at most one run of the hop. *)
+restriction t: bitstring, a: session, b: session;
+    event(Record(t, a)) && event(Record(t, b)) ==> a = b.
