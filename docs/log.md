@@ -356,3 +356,17 @@ the backing is listed as open in the handoff. No code outside the
 benchmarks changed.
 Pages: implementation/benchmarks, implementation/testing, adr/001, next,
 index.
+
+## [2026-12-05] change | ML-KEM moved to the lattice code (ADR-006)
+
+The three ML-KEM sets no longer run on circl. `kem/mlkem.go` defines them as
+`latticeScheme` values, and circl is a test-only reference in
+`kem/circl_test.go`. `make check` after the change: 93.8% of statements in
+the root package and 95.9% in `kem`. The test count is unchanged at 35 tests
+and 2 fuzz targets, plus 3 benchmark functions, counted with grep.
+`TestGenericMatchesMLKEM` now checks ML-KEM-512 against circl for the first
+time. Not done: a constant-time audit of the lattice code, and a report of
+the slowdown to circl.
+Pages: README, architecture, index, next, wiki/schemes/ml-kem,
+wiki/schemes/kaiburr, wiki/concepts/kem-interface,
+wiki/implementation/code-map, wiki/implementation/testing, log.

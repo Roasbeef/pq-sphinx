@@ -2,7 +2,7 @@
 title: Code map
 type: implementation
 updated: 2026-12-05
-sources: [params.go, crypto.go, packet.go, process.go, failure.go, kem/kem.go, kem/mlkem.go, kem/dhkem.go, kem/hybrid.go, kem/lattice.go, kem/kaiburr.go, kem/sizes.go, cmd/onionsize/main.go, go.mod, docs/formal/lean/gen/main.go]
+sources: [params.go, crypto.go, packet.go, process.go, failure.go, bench_test.go, kem/bench_test.go, kem/circl_test.go, kem/kem.go, kem/mlkem.go, kem/dhkem.go, kem/hybrid.go, kem/lattice.go, kem/kaiburr.go, kem/sizes.go, cmd/onionsize/main.go, go.mod, docs/formal/lean/gen/main.go]
 ---
 
 # Code map
@@ -46,10 +46,10 @@ The KEM seam and everything behind it. See
 | File | Contents |
 |---|---|
 | `kem/kem.go` | The `Scheme`, `PublicKey` and `PrivateKey` interfaces, `SharedSecretSize`, the error values, the randomized helpers `GenerateKey` and `Encapsulate`, and the registry `All` and `ByName` |
-| `kem/mlkem.go` | `MLKEM512`, `MLKEM768`, `MLKEM1024`, and the `circlScheme` adapter they share. See [ML-KEM](../schemes/ml-kem.md) |
+| `kem/mlkem.go` | `MLKEM512`, `MLKEM768` and `MLKEM1024`, each a `latticeScheme` value (rank 2, 3 or 4). See [ML-KEM](../schemes/ml-kem.md) |
 | `kem/dhkem.go` | `DHKEMSecp256k1`, `DHKEMSecp384k1`, the generic `dhkem`, the `dhGroup` interface and its two implementations. See [DHKEM](../schemes/dhkem.md) |
 | `kem/hybrid.go` | `NewHybrid`, the `hybrid` type with its `combine` function, and the three named hybrids. See [hybrids](../schemes/hybrids.md) |
-| `kem/lattice.go` | `latticeScheme`, ML-KEM (FIPS 203) with the module rank, the noise sampler and the compression widths as parameters, with the field arithmetic, NTT, bit packing, `cbd2` and the f(t) sampler it needs |
+| `kem/lattice.go` | `latticeScheme`, ML-KEM (FIPS 203) with the module rank, the noise sampler and the compression widths as parameters, with the field arithmetic, NTT, bit packing, the `cbd2` and `cbd3` samplers and the f(t) sampler it needs. It carries all six lattice schemes |
 | `kem/kaiburr.go` | `Kaiburr1792`, `Kaiburr4608` and `Kaiburr6144`, each a `latticeScheme` at rank 7, 18 or 24. See [Kaiburr](../schemes/kaiburr.md) |
 | `kem/sizes.go` | `Sizes`, `SizesOf` and `Sizes.Plus`, which `cmd/onionsize` uses for the Kaiburr hybrids that are sized but not built |
 
@@ -77,7 +77,11 @@ output is current. It imports nothing from this module.
 | `packet_test.go` | Test helpers, the packet tests, the property test and the two fuzz targets, `FuzzProcess` and `FuzzFrame` |
 | `failure_test.go` | Failure-path tests, including the check against BOLT 4's vector |
 | `vectors_test.go` | Test vector generation and verification |
+| `bench_test.go` | `BenchmarkNewPacket` and `BenchmarkProcess`. `make bench` runs them. See [benchmarks](benchmarks.md) |
 | `kem/kem_test.go` | Tests for every scheme |
+| `kem/lattice_test.go` | Tests of the lattice code, including `TestGenericMatchesMLKEM` and the Kaiburr checks |
+| `kem/bench_test.go` | `BenchmarkKEM`, which times `DeriveKeyPair`, `Encapsulate` and `Decapsulate` for every scheme |
+| `kem/circl_test.go` | `circlScheme`, an adapter from `kem.Scheme` to circl's ML-KEM, and `circlMLKEM512`, `circlMLKEM768` and `circlMLKEM1024`. Test-only: the reference the ML-KEM sets are checked against |
 | `testdata/vectors.json` | Three committed vectors |
 | `testdata/bolt4-failure.json` | BOLT 4's "Returning Errors" test vector, with its attribution data omitted |
 
@@ -89,7 +93,7 @@ From `go.mod`:
 
 | Module | Version | Used for |
 |---|---|---|
-| `github.com/cloudflare/circl` | v1.6.3 | ML-KEM |
+| `github.com/cloudflare/circl` | v1.6.3 | Test-only reference for ML-KEM (`kem/circl_test.go`) |
 | `github.com/decred/dcrd/dcrec/secp256k1/v4` | v4.4.1 | secp256k1 |
 | `github.com/roasbeef/secp384k1` | pseudo-version at `9c16770ffa0e` | secp384k1 |
 | `golang.org/x/crypto` | v0.58.0 | ChaCha20, and SHAKE-256 in tests |

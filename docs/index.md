@@ -27,7 +27,7 @@ pages are in [AGENTS.md](../AGENTS.md), and the history of changes is in
 
 ## Schemes
 
-- [ML-KEM](wiki/schemes/ml-kem.md): the three FIPS 203 sets, backed by circl and checked against the standard library.
+- [ML-KEM](wiki/schemes/ml-kem.md): the three FIPS 203 sets, run on the repository's lattice code and checked against circl and the standard library.
 - [Kaiburr](wiki/schemes/kaiburr.md): ML-KEM at module rank 7, 18 and 24. Implemented in Go and checked against the authors' reference code and standard ML-KEM.
 - [Diffie-Hellman KEMs](wiki/schemes/dhkem.md): hashed ElGamal over secp256k1 and the experimental secp384k1.
 - [The hybrid schemes](wiki/schemes/hybrids.md): the three implemented pairings and the Kaiburr pairings, which are only sized.
@@ -61,6 +61,7 @@ Files in `docs/raw/` are never edited once placed.
 - [The two ePrint papers](raw/2026-12-05-eprint-papers.md): a stand-in. The PDFs still need to be saved here.
 - [Search for the "N/3 ecdlog speedup"](raw/2026-12-05-ecdlp-claims-search.md): what two secondary pages report about the late-2026 claims, and a summary of the blog post the owner supplied. The papers were not read.
 - [Benchmark run](raw/2026-12-05-benchmarks.md): verbatim output of the benchmarks, the lightning-onion baseline and its source, and two experiments on the slowdown after circl.
+- [Benchmark run after the switch](raw/2026-12-05-benchmarks-after-switch.md): verbatim output of the second run, with the three ML-KEM sets on the lattice code.
 - [BOLT 4, route blinding](raw/2026-12-05-bolt4-route-blinding.md): the points taken from the BOLT 4 section, with the commit it was read at. The text is not copied.
 - [Kaiburr reference code](raw/2026-12-05-kaiburr-reference-code.md): an observation of the authors' reference program and the three hashes of its output. No source is copied.
 - [Onion-routing security model papers](raw/2026-12-05-onion-security-model-papers.md): a stand-in. Records which papers were consulted and how much of each was read.

@@ -21,3 +21,5 @@ what follows from it, and what was considered and not done.
 - [005](005-route-blinding-by-delegated-key.md): blinded paths give each
   hop a KEM key pair derived from a ciphertext to its node key. Direction
   only; not specified or implemented.
+- [006](006-ml-kem-on-the-lattice-code.md): the three ML-KEM sets run on
+  the repository's own lattice code, with circl kept as a test reference.

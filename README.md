@@ -114,9 +114,10 @@ Swapping the scheme is one argument: `kem.Secp384k1MLKEM768` in place of
 Tests cover construction and processing for every scheme, tampering at
 every field, malformed frames, replays, and the hybrid combiner. Two fuzz
 targets exercise the packet parser. The failure message path reproduces
-BOLT 4's own "Returning Errors" test vector byte for byte. ML-KEM is backed
-by [circl](https://github.com/cloudflare/circl) and cross-checked against
-the standard library's `crypto/mlkem`.
+BOLT 4's own "Returning Errors" test vector byte for byte. The three ML-KEM
+sets run on this repository's own lattice code, which the tests check against
+[circl](https://github.com/cloudflare/circl) and the standard library's
+`crypto/mlkem`. That code has had no constant-time audit.
 
 What that doesn't give you:
 

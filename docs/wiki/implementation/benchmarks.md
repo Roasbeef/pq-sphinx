@@ -2,25 +2,26 @@
 title: Benchmarks
 type: implementation
 updated: 2026-12-05
-sources: [docs/raw/2026-12-05-benchmarks.md, bench_test.go, kem/bench_test.go, Makefile]
+sources: [docs/raw/2026-12-05-benchmarks.md, docs/raw/2026-12-05-benchmarks-after-switch.md, bench_test.go, kem/bench_test.go, Makefile]
 ---
 
 # Benchmarks
 
-What the KEM operations and the packet operations cost, measured once on
-one machine. Every figure on this page is the median of five passes, in
-microseconds, computed from the output kept verbatim in
-[the raw record](../../raw/2026-12-05-benchmarks.md). The largest spread
-between the fastest and slowest of five passes was 18.4% of the median, on
-a key generation benchmark; most were under 3%.
+What the KEM operations and the packet operations cost, measured on one
+machine. Every figure on this page is the median of five passes, in
+microseconds, computed from output kept verbatim in `docs/raw/`. The main
+tables are from [the second run](../../raw/2026-12-05-benchmarks-after-switch.md),
+made after the ML-KEM sets moved off circl. The largest spread between the
+fastest and slowest of five passes in that run was 12.9% of the median;
+most were under 3%.
 
 ## How it was run
 
-`make bench` runs `go test -run xxx -bench . -count 5 ./...`. The recorded
-run was made on 2026-12-05 on a 13th Gen Intel Core i9-13900K under Linux,
-linux/amd64, Go 1.27.3, pinned to logical CPUs 0 to 15. The machine was not
-idle: its load average was between 2 and 4 on 32 logical CPUs. The code was
-the tree at commit `3fb1257` plus the benchmark files.
+`make bench` runs `go test -run xxx -bench . -count 5 ./...`. Both recorded
+runs were made on 2026-12-05 on a 13th Gen Intel Core i9-13900K under
+Linux, linux/amd64, Go 1.27.3, pinned to logical CPUs 0 to 15. The machine
+was not idle: its load average was between 2 and 4 on 32 logical CPUs
+during the first run.
 
 `BenchmarkKEM` times `DeriveKeyPair`, `Encapsulate` and `Decapsulate` for
 each scheme. `BenchmarkNewPacket` times building the packet for a five-hop
@@ -30,43 +31,11 @@ check and the peel. The replay log is left out. Packets are sized for
 twenty hops, or for 8 and 6 under Kaiburr-4608 and Kaiburr-6144.
 
 The classical baseline is lightning-onion v1.4.0, which is not a dependency
-of this repository. It was measured by a separate one-file module on the
-same machine in the same session, with the same route shape, peeling with
-`ReconstructOnionPacket`, which also skips the replay log. The file is in
-the raw record.
-
-## A finding to read first
-
-On this machine, HMAC-SHA256 is about forty times slower when it runs after
-circl's ML-KEM code. That makes every circl-backed row of the packet table
-below misleading, and it is the largest effect on this page.
-
-What was measured, with a throwaway benchmark that is in the raw record: an
-HMAC-SHA256 and a ChaCha20 pass over 24,000 bytes take 43.8 microseconds
-together. After a circl ML-KEM-768 decapsulation, which itself takes 17.5,
-the same work takes 1,292. The HMAC alone accounts for it, at 1,262. The
-ChaCha20 pass alone is unaffected, at 48.6 with the decapsulation included.
-The same symmetric work after a decapsulation by the pure Go lattice code
-in `kem/lattice.go`, at the same parameters, takes 109 in total.
-
-What is inferred and not verified: the cause. The pattern fits the known
-cost of mixing AVX and SSE code. circl's ML-KEM uses AVX2 assembly on
-amd64, and if it returns without clearing the upper halves of the vector
-registers, later code that uses older SSE encodings runs slowly until
-something clears them. Go's SHA-256 on this CPU would be such code, and its
-ChaCha20 would not. No one has read circl's assembly to confirm this, and
-no upstream report has been searched for or filed. On the arm64 development
-machine a single unrepeated pass showed no such effect: `Process` under
-ML-KEM-768 took 75 microseconds there.
-
-The consequence for this project is that the choice of ML-KEM backing
-matters far more on amd64 than the decapsulation times suggest. ADR-001
-chose circl. With circl, a hop under ML-KEM-768 costs 1,362 microseconds on
-this machine. With the pure Go lattice code it costs about 200, measured in
-the experiment described below. The standard library's `crypto/mlkem`,
-which is also pure Go, decapsulates in 45.2 and was not tried in the packet
-benchmark. Whether to change the backing is the owner's decision and
-nothing has been changed.
+of this repository. It was measured once, by a separate one-file module on
+the same machine during the first run, with the same route shape, peeling
+with `ReconstructOnionPacket`, which also skips the replay log. The file is
+in [the first raw record](../../raw/2026-12-05-benchmarks.md). It was not
+measured again for the second run.
 
 ## KEM operations
 
@@ -74,31 +43,26 @@ Microseconds.
 
 | Scheme | DeriveKeyPair | Encapsulate | Decapsulate |
 |---|---:|---:|---:|
-| ML-KEM-512 | 16.7 | 8.7 | 12.8 |
-| ML-KEM-768 | 29.7 | 11.7 | 17.5 |
-| ML-KEM-1024 | 47.3 | 15.9 | 23.3 |
-| Kaiburr-1792 | 161.0 | 165.2 | 203.0 |
-| Kaiburr-4608 | 905.9 | 904.7 | 994.7 |
-| Kaiburr-6144 | 1,573.2 | 1,562.2 | 1,680.4 |
-| DHKEM-secp256k1 | 30.0 | 154.1 | 116.1 |
-| DHKEM-secp384k1 | 30.4 | 102.4 | 72.1 |
-| DHKEM-secp256k1+ML-KEM-768 | 66.6 | 163.5 | 299.8 |
-| DHKEM-secp384k1+ML-KEM-768 | 67.1 | 119.9 | 250.7 |
-| DHKEM-secp384k1+ML-KEM-1024 | 85.9 | 123.7 | 313.1 |
+| ML-KEM-512 | 26.9 | 31.0 | 44.0 |
+| ML-KEM-768 | 41.9 | 47.3 | 64.8 |
+| ML-KEM-1024 | 62.7 | 68.3 | 90.9 |
+| Kaiburr-1792 | 161.9 | 166.2 | 203.6 |
+| Kaiburr-4608 | 895.6 | 900.9 | 990.2 |
+| Kaiburr-6144 | 1,553.6 | 1,559.5 | 1,676.1 |
+| DHKEM-secp256k1 | 29.9 | 154.1 | 116.1 |
+| DHKEM-secp384k1 | 30.3 | 102.5 | 72.1 |
+| DHKEM-secp256k1+ML-KEM-768 | 73.5 | 198.3 | 188.5 |
+| DHKEM-secp384k1+ML-KEM-768 | 72.8 | 155.2 | 141.1 |
+| DHKEM-secp384k1+ML-KEM-1024 | 96.9 | 176.7 | 171.2 |
 
 Decapsulation is what a hop pays for each packet, encapsulation is what a
 sender pays for each hop, and key derivation is what a hop on a blinded
 path would pay under [ADR-005](../../adr/005-route-blinding-by-delegated-key.md),
 on top of a second decapsulation.
 
-The Kaiburr code is the unoptimized generic code. The paper's AVX2 figures
-do not apply to it; see [the Kaiburr page](../schemes/kaiburr.md).
-
-A hybrid's decapsulation is slower than the sum of its halves:
-DHKEM-secp256k1+ML-KEM-768 takes 299.8 where the halves take 116.1 and
-17.5. The halves' sum is what one would expect, since the combiner adds
-only two short HMACs. The excess is probably the same effect as above,
-with the curve arithmetic running after circl's code. That was not tested.
+All six lattice rows are the same generic code in `kem/lattice.go`, which
+has not been tuned. The Kaiburr paper's AVX2 figures do not apply to it;
+see [the Kaiburr page](../schemes/kaiburr.md).
 
 ## Packet operations
 
@@ -108,52 +72,82 @@ Microseconds. The last column is `Process` divided by lightning-onion's
 | Scheme | NewPacket, 5 hops | Process, one hop | Process against lightning-onion |
 |---|---:|---:|---:|
 | lightning-onion v1.4.0 (classical Sphinx) | 771.2 | 236.7 | 1.0x |
-| ML-KEM-512 | 410.2 | 1,024.3 | 4.3x |
-| ML-KEM-768 | 546.4 | 1,362.1 | 5.8x |
-| ML-KEM-1024 | 753.6 | 1,871.1 | 7.9x |
-| Kaiburr-1792 | 2,251.2 | 349.1 | 1.5x |
-| Kaiburr-4608 | 5,805.3 | 1,131.3 | 4.8x |
-| Kaiburr-6144 | 9,100.2 | 1,820.6 | 7.7x |
-| DHKEM-secp256k1 | 827.4 | 127.0 | 0.5x |
-| DHKEM-secp384k1 | 615.1 | 86.5 | 0.4x |
-| DHKEM-secp256k1+ML-KEM-768 | 1,317.8 | 1,685.6 | 7.1x |
-| DHKEM-secp384k1+ML-KEM-768 | 1,096.7 | 1,646.5 | 7.0x |
-| DHKEM-secp384k1+ML-KEM-1024 | 1,294.2 | 2,213.9 | 9.4x |
+| ML-KEM-512 | 518.3 | 86.6 | 0.37x |
+| ML-KEM-768 | 730.9 | 129.7 | 0.55x |
+| ML-KEM-1024 | 1,023.4 | 180.8 | 0.76x |
+| Kaiburr-1792 | 2,187.8 | 347.9 | 1.47x |
+| Kaiburr-4608 | 5,767.5 | 1,133.4 | 4.79x |
+| Kaiburr-6144 | 9,038.2 | 1,815.9 | 7.67x |
+| DHKEM-secp256k1 | 826.2 | 127.0 | 0.54x |
+| DHKEM-secp384k1 | 608.3 | 85.3 | 0.36x |
+| DHKEM-secp256k1+ML-KEM-768 | 1,502.5 | 246.9 | 1.04x |
+| DHKEM-secp384k1+ML-KEM-768 | 1,277.4 | 199.6 | 0.84x |
+| DHKEM-secp384k1+ML-KEM-1024 | 1,600.1 | 251.6 | 1.06x |
 
-Read the rows that contain ML-KEM with the finding above in mind. They show
-what this code costs on this machine as it is, not what the format costs.
+A hop under ML-KEM-768 costs about half of what a classical Sphinx hop
+costs on this machine, and a hop under the secp256k1 hybrid costs about the
+same. A Diffie-Hellman KEM Sphinx hop is about half the classical cost,
+because it does one scalar multiplication where classical Sphinx does two.
+Kaiburr-1792 is about one and a half times the classical cost. The two
+larger Kaiburr sets cost one to two milliseconds per hop, nearly all of it
+the decapsulation.
 
-Three things stand on their own. A Diffie-Hellman KEM Sphinx hop is about
-half the cost of a classical Sphinx hop, because it does one scalar
-multiplication where classical Sphinx does two. Kaiburr-1792, with no
-assembly at all, peels a hop in 349.1, which is 1.5 times the classical
-cost. And the two larger Kaiburr sets cost one to two milliseconds per hop,
-nearly all of it the decapsulation.
+Building a five-hop packet is a little faster than lightning-onion under
+ML-KEM-512 and ML-KEM-768, and slower under every other scheme that
+contains a lattice KEM, since the sender does one encapsulation per hop.
 
-## The packet operations with the pure Go ML-KEM
+## Why ML-KEM moved off circl
 
-An experiment, not a benchmark in the tree. The same two loops were run
-with the lattice code of `kem/lattice.go` at ML-KEM's parameters in place
-of the circl-backed schemes. Three passes; the figures are medians, and the
-ML-KEM-1024 `Process` passes ranged from 197 to 273.
+The first run had ML-KEM backed by circl, and two of its rows did not add
+up: a hop under ML-KEM-768 cost 1,362.1 microseconds while its
+decapsulation cost 17.5, and it cost more than a hop under Kaiburr-1792
+with a packet three times the size.
 
-| Scheme | NewPacket, 5 hops | Process, one hop | Process against lightning-onion |
-|---|---:|---:|---:|
-| ML-KEM-768, pure Go | 1,020.7 | 198.7 | 0.8x |
-| ML-KEM-1024, pure Go | 1,420.5 | 263.6 | 1.1x |
+What was measured, with a throwaway benchmark recorded in the first raw
+record: an HMAC-SHA256 and a ChaCha20 pass over 24,000 bytes take 43.8
+microseconds together. After a circl ML-KEM-768 decapsulation the same work
+takes 1,292. The HMAC alone accounts for it, at 1,262. The ChaCha20 pass
+alone is unaffected, at 48.6 with the decapsulation included. The same
+work after a decapsulation by the lattice code takes 109 in total.
 
-On this evidence a hop under ML-KEM-768 costs about what a classical Sphinx
-hop costs, once the slowdown is out of the way. The pure Go code's own
-decapsulation is slower than circl's, 65.5 against 17.5, and it still comes
-out six to seven times ahead for the whole hop. `NewPacket` goes the other
-way, 1,020.7 against 546.4, since five slower encapsulations are not
-followed by enough hashing for the slowdown to dominate.
+What is inferred and not verified: the cause. The pattern fits the known
+cost of mixing AVX and SSE code. circl's ML-KEM uses AVX2 assembly on
+amd64, and if it returns without clearing the upper halves of the vector
+registers, later code that uses older SSE encodings runs slowly until
+something clears them. Go's SHA-256 on this CPU would be such code, and its
+ChaCha20 would not. No one has read circl's assembly to confirm this, and
+no upstream report has been searched for or filed. On the arm64 development
+machine a single unrepeated pass showed no such effect.
+
+The owner moved the three ML-KEM sets to the lattice code on 2026-12-05
+([ADR-006](../../adr/006-ml-kem-on-the-lattice-code.md)). Before and after,
+on the same machine:
+
+| Scheme | Decapsulate, circl | Decapsulate, now | Process, circl | Process, now | NewPacket, circl | NewPacket, now |
+|---|---:|---:|---:|---:|---:|---:|
+| ML-KEM-512 | 12.8 | 44.0 | 1,024.3 | 86.6 | 410.2 | 518.3 |
+| ML-KEM-768 | 17.5 | 64.8 | 1,362.1 | 129.7 | 546.4 | 730.9 |
+| ML-KEM-1024 | 23.3 | 90.9 | 1,871.1 | 180.8 | 753.6 | 1,023.4 |
+| DHKEM-secp256k1+ML-KEM-768 | 299.8 | 188.5 | 1,685.6 | 246.9 | 1,317.8 | 1,502.5 |
+| DHKEM-secp384k1+ML-KEM-768 | 250.7 | 141.1 | 1,646.5 | 199.6 | 1,096.7 | 1,277.4 |
+| DHKEM-secp384k1+ML-KEM-1024 | 313.1 | 171.2 | 2,213.9 | 251.6 | 1,294.2 | 1,600.1 |
+
+The lattice code's own arithmetic is three to four times slower than
+circl's, and a hop is still about ten times faster with it, because the
+hop's cost was dominated by the slowed hashing. Building a packet got
+slower by about a third, since five slower encapsulations are not followed
+by enough hashing for the slowdown to have mattered there.
+
+The first run also showed a hybrid's decapsulation costing more than the
+sum of its halves: 299.8 for DHKEM-secp256k1+ML-KEM-768 against 116.1 and
+17.5. In the second run it is 188.5 against 116.1 and 64.8, which
+is the sum plus the combiner. So the excess was the same effect.
 
 ## What this does not say
 
-One machine, one run, a loaded host. No arm64 figures beyond a smoke run.
-Nothing about memory beyond the allocation counts in the raw record. The
+One machine, a loaded host, and no arm64 figures beyond a smoke run.
+Nothing about memory beyond the allocation counts in the raw records. The
 replay log is excluded on both sides. lightning-onion was measured through
-its public API with one choice of packet filler. No code here has been
-tuned, and none has had a constant-time audit, so these are costs of the
-code as written and not of the schemes.
+its public API with one choice of packet filler, and only in the first
+run. No code here has been tuned, and none has had a constant-time audit,
+so these are costs of the code as written and not of the schemes.

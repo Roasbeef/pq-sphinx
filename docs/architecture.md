@@ -33,7 +33,7 @@ flowchart TB
     subgraph K["package kem"]
         direction TB
         sc["Scheme interface (kem.go)"]
-        ml["circlScheme (mlkem.go)<br/>ML-KEM-512, 768, 1024"]
+        ml["MLKEM512, 768, 1024<br/>(mlkem.go)"]
         dh["dhkem (dhkem.go)<br/>secp256k1, secp384k1"]
         hy["hybrid (hybrid.go)<br/>split-key PRF combiner"]
         la["latticeScheme (lattice.go)<br/>rank-generic ML-KEM"]
@@ -48,7 +48,7 @@ flowchart TB
     pr --> cr
     fa --> cr
     pa -- "CiphertextSize" --> sc
-    ml -. implements .-> sc
+    ml -- "instances of" --> la
     dh -. implements .-> sc
     la -. implements .-> sc
     kb -- "instances of" --> la
@@ -68,7 +68,7 @@ a new scheme plugs into.
 | `Router` | The pairing of one private key with one `ReplayLog`. | Persistence or pruning of the log. `MemoryReplayLog` never forgets a tag. |
 | `failure.go` | The BOLT 4 failure packet: HMAC, padding to at least 256 bytes, one ChaCha20 layer per hop. | `attribution_data`, BOLT 4's fixed 27 decryption iterations, and the failure codes themselves. |
 | `kem.Scheme` implementations | Key derivation, encapsulation, decapsulation, and public key validation, all deterministic in their seeds. | Randomness. `kem.GenerateKey` and `kem.Encapsulate` read seeds from the caller's `io.Reader`. |
-| `latticeScheme` | ML-KEM with the module rank, noise sampler and compression widths as parameters, and the three Kaiburr sets built from it. | The ML-KEM sets, which use circl. Constant-time behavior, which nobody has checked. |
+| `latticeScheme` | ML-KEM with the module rank, noise sampler and compression widths as parameters, and the six sets built from it: the three ML-KEM sets and the three Kaiburr sets. | Constant-time behavior, which nobody has checked. |
 | `kem.Sizes` | The public key and ciphertext lengths of a scheme, read with `SizesOf` and added with `Plus`, for `cmd/onionsize`. | Any cryptography. The three Kaiburr hybrids exist here only as sizes. |
 
 ## Packet layout
@@ -258,7 +258,7 @@ exist.
 
 | Implementation | Backing | Explicit rejection | Notes |
 | --- | --- | --- | --- |
-| `circlScheme` | `github.com/cloudflare/circl` ML-KEM | Wrong length, unreduced public key | Checked against `crypto/mlkem` by `TestMLKEMMatchesStdlib`. |
+| `latticeScheme` | The code in `kem/lattice.go`, with the parameters of FIPS 203 for ML-KEM and of the Kaiburr paper for Kaiburr | Wrong length, unreduced public key | The ML-KEM sets are checked against circl and `crypto/mlkem` by `TestGenericMatchesMLKEM` and `TestMLKEMMatchesStdlib`. |
 | `dhkem` | `dhGroup`: `secp256k1Group`, `secp384k1Group` | Invalid point, out-of-range scalar | Hashed ElGamal. Neither group is constant time: secp384k1 scalar multiplication is variable time, and the secp256k1 library's ECDH routine makes no constant-time claim. |
 | `hybrid` | Any two `Scheme` values | Whatever either half rejects | `combine` XORs two HMACs, each keyed by one half's secret over both ciphertexts: the general split-key PRF form of Giacon, Heuer and Poettering. |
 

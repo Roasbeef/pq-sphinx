@@ -1,6 +1,7 @@
 # Current handoff
 
-Written 2026-12-05 against `main` at `5c653a6`, which is pushed. Every
+Written 2026-12-05 against `main` at `c77bf90`. Whether it is pushed is
+whatever `git status` says; check, do not assume. Every
 claim below was checked against that tree on that date; re-baseline it, do
 not carry it forward.
 
@@ -14,7 +15,7 @@ DHKEMs over secp256k1 and secp384k1, and three hybrids. A packet is built by
 
 `make check` passes: gofmt, vet, `go test -race -count=1 ./...` and then
 `go test -count=1 -cover ./...` (93.8% of statements in the root package,
-95.6% in `kem`), and the doc link check. The two test commands are separate
+95.9% in `kem`), and the doc link check. The two test commands are separate
 because the race detector with coverage counters exceeded the ten-minute
 timeout on the lattice tests; see [execution.md](execution.md).
 Twenty-second runs of `FuzzProcess` and `FuzzFrame` found nothing.
@@ -48,9 +49,12 @@ security proof. It found no problem with the format. See
 
 Kaiburr is implemented: `kem/lattice.go` is ML-KEM with the rank, the noise
 sampler and the compression widths as parameters, and `kem/kaiburr.go`
-defines `Kaiburr1792`, `Kaiburr4608` and `Kaiburr6144` on it. It is checked
-in two ways. At k = 3 and k = 4 with ML-KEM's noise and compression the
-generic code equals circl (50 seeds each) and `crypto/mlkem` (10 seeds each).
+defines `Kaiburr1792`, `Kaiburr4608` and `Kaiburr6144` on it. Since ADR-006,
+`kem/mlkem.go` defines the three ML-KEM sets on the same code, so it carries
+all six lattice schemes. It is checked in two ways. At k = 2, 3 and 4 with
+ML-KEM's noise and compression, which are the exported ML-KEM sets, the code
+equals circl (50 seeds each) and, at k = 3 and 4, `crypto/mlkem` (10 seeds
+each).
 At k = 7, 18 and 24 the SHA-256 of the first 100 iterations of output equals
 that of the authors' reference C program, built from
 `swechchhaad/kaiburr-c` at commit `21c01b8`; the authors publish no
@@ -83,7 +87,7 @@ What exists beyond the code:
   its check against the vectors.
 - [formal/proverif/](formal/proverif/README.md): the ProVerif model, its
   queries, and the expected results `make proverif` checks against.
-- [adr/](adr/README.md): four decisions.
+- [adr/](adr/README.md): six decisions.
 - [index.md](index.md) and `wiki/`: the knowledge base, maintained under the
   rules in `AGENTS.md`.
 - `testdata/vectors.json`: three complete routes. Regenerated once on
@@ -94,8 +98,10 @@ What exists beyond the code:
 Do not re-litigate these without new information. Each has an ADR.
 
 - The KEM is a parameter; the packet code names no scheme (ADR-001).
-- ML-KEM is backed by circl and cross-checked against `crypto/mlkem`
-  (ADR-001).
+- ML-KEM runs on the generic lattice code in `kem/lattice.go`, checked
+  against circl (a test-only dependency) and `crypto/mlkem` (ADR-006, which
+  supersedes the circl backing of ADR-001). Decided on 2026-12-05 on the
+  benchmark numbers.
 - The next hop's ciphertext is a fixed field in the frame, and the final
   frame omits it (ADR-002).
 - BOLT 4's ciphers, labels and failure scheme are unchanged; there is no
@@ -128,15 +134,6 @@ These are the owner's calls. Nothing in the code presumes an answer.
 - **The combiner.** Split-key PRF, as in Stainton's paper, or a single-hash
   combiner. Depends on the QROM question in the formal plan. Tracked in
   <https://github.com/Roasbeef/pq-sphinx/issues/1>.
-- **The ML-KEM backing.** ADR-001 chose circl. The benchmarks show it makes
-  a hop several times slower on amd64 than a pure Go ML-KEM would, through
-  its effect on the SHA-256 that follows it. The options are to keep circl
-  and accept or work around that, to move the three ML-KEM sets to the
-  standard library's `crypto/mlkem` (which has no ML-KEM-512), or to move
-  them to the generic code in `kem/lattice.go` (which would need the
-  eta = 3 sampler for ML-KEM-512, and has had no constant-time audit).
-  Nothing has been changed. The slowdown has not been reported to circl,
-  and nobody has checked whether it is already known there.
 - **Two details of route blinding.** The owner chose the delegated key
   (ADR-005). Still open: whether a cheaper second mechanism for paths given
   to one payer is worth specifying, and whether a node holds a separate key
@@ -172,22 +169,21 @@ the last check that can still find a flaw in the format itself. The route
 blinding design note (item 5) is written, and its conclusion is that
 blinded paths do not force a change to the packet layout, so the risk it
 was ranked first for is lower than it was. The benchmarks (item 4) are
-done too, and they turned up a decision that now ranks first: the ML-KEM
-backing. On an Intel machine a hop under circl's ML-KEM-768 costs 1,362
-microseconds, and about 200 with the pure Go lattice code already in
-`kem/lattice.go`, because SHA-256 runs about forty times slower after
-circl's assembly. See "Deliberately left open". Until that is settled, the
-cost of every suite that contains ML-KEM is unknown on amd64, and the
-mandatory suite cannot be chosen on numbers. After it, the next items are
-spec text for blinded paths (item 5) and the suite registry (item 6).
-Item 3 (the Goose spike) strengthens results that already exist and
-changes no decision, so it ranks below these.
+done too, and they settled the ML-KEM backing: the three ML-KEM sets now
+run on the lattice code (ADR-006), so the mandatory suite can be chosen on
+the numbers in [benchmarks](wiki/implementation/benchmarks.md). The next
+items are spec text for blinded paths (item 5) and the suite registry
+(item 6). A side item is under way: an experiment with SIMD on the lattice
+arithmetic. Go's `simd/archsimd` package is experimental, behind
+`GOEXPERIMENT=simd`, and amd64 only; there is no result yet. Item 3 (the Goose spike) strengthens results
+that already exist and changes no decision, so it ranks below these.
 
 1. **Kaiburr in Go.** Done and merged to `main` on 2026-12-05.
    `kem/lattice.go` is a rank-generic ML-KEM and `kem/kaiburr.go` has the
-   three sets, all with du = dv = 12, in `kem.All()`. At k = 3 and 4 with
-   ML-KEM's noise and compression it equals circl on 50 seeds and
-   `crypto/mlkem` on 10 (`TestGenericMatchesMLKEM`). At k = 7, 18 and 24 the
+   three sets, all with du = dv = 12, in `kem.All()`. At k = 2, 3 and 4 with
+   ML-KEM's noise and compression, which are now the exported ML-KEM sets,
+   it equals circl on 50 seeds each and, at k = 3 and 4, `crypto/mlkem` on
+   10 (`TestGenericMatchesMLKEM`). At k = 7, 18 and 24 the
    SHA-256 of the first 600 lines of output (100 iterations) equals that of
    the reference C program's `test_vectors` for all three sets
    (`TestKaiburrMatchesReference`). The authors publish no known-answer
@@ -196,8 +192,8 @@ changes no decision, so it ranks below these.
    `TestEndToEnd` runs each scheme at 1, 2, 5 and `min(20, MaxHops)` hops,
    which is 8 for Kaiburr-4608 and 6 for Kaiburr-6144. `ParsePublicKey`
    rejects a coefficient not below q, which the reference code does not.
-   Not done: a constant-time audit, benchmarks, and the comparison past the
-   first 100 iterations.
+   Not done: a constant-time audit and the comparison past the first 100
+   iterations. Benchmarks are item 4.
 2. **Lean model of the packet algebra.** Done and merged
    to `main` on 2026-12-05, under `docs/formal/lean/`. What is
    proven, with no `sorry` and only Lean's standard axioms:
@@ -239,15 +235,15 @@ changes no decision, so it ranks below these.
    2026-12-05.
 4. **Benchmarks.** Done on 2026-12-05:
    [wiki/implementation/benchmarks.md](wiki/implementation/benchmarks.md),
-   with the verbatim output in `docs/raw/`. `make bench` runs them. One
-   run, on one loaded Intel machine, medians of five passes. In
-   microseconds per hop for `Process`: lightning-onion 236.7, the two
-   DHKEMs 127.0 and 86.5, Kaiburr-1792 349.1, Kaiburr-4608 1,131.3,
-   Kaiburr-6144 1,820.6, and the circl-backed ML-KEM-768 1,362.1. That last
-   figure is the slowdown described above and not the cost of the scheme:
-   with the pure Go lattice code at the same parameters it was 198.7, in a
-   throwaway experiment that is not in the tree. The cause of the slowdown
-   is inferred (AVX and SSE code mixing), not confirmed. Not done: arm64
+   with the verbatim output in `docs/raw/`. `make bench` runs them. Two
+   runs, on one Intel machine that was not idle, medians of five passes.
+   The first run showed the slowdown under circl, and the second was made
+   after the ML-KEM sets moved to the lattice code (ADR-006). In
+   microseconds per hop for `Process` in the second run: lightning-onion
+   236.7, ML-KEM-768 129.7, DHKEM-secp256k1+ML-KEM-768 246.9 and
+   Kaiburr-1792 347.9. In the first run, circl-backed ML-KEM-768 was
+   1,362.1 and that hybrid 1,685.6. The cause of the circl slowdown is
+   inferred (AVX and SSE code mixing), not confirmed. Not done: arm64
    beyond a smoke run, an idle machine, and any tuning.
 5. **Route blinding.** The design note is written, on 2026-12-05:
    [wiki/concepts/route-blinding.md](wiki/concepts/route-blinding.md).
@@ -306,8 +302,12 @@ changes no decision, so it ranks below these.
 - `attribution_data`, onion messages and trampoline are not implemented.
 - No independent implementation has consumed the test vectors.
 - The lattice code in `kem/lattice.go` has had no constant-time audit. It
+  now carries all six lattice sets, the three ML-KEM sets and the three
+  Kaiburr sets, so the exposure is larger than when only Kaiburr used it. It
   avoids secret-dependent branches and division in the obvious places and
   nothing has checked that.
+- The slowdown of circl's ML-KEM on amd64 has not been reported to circl,
+  and nobody has checked whether it is already known there.
 - Only the first 100 of the Kaiburr reference program's 10,000 iterations
   were compared with the Go output.
 - The ProVerif model has one honest key, so a route through two different

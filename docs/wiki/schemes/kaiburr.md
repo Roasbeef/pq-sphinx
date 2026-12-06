@@ -2,7 +2,7 @@
 title: Kaiburr
 type: scheme
 updated: 2026-12-05
-sources: [docs/raw/2026-12-05-eprint-papers.md, docs/raw/2026-12-05-owner-direction.md, docs/raw/2026-12-05-kaiburr-reference-code.md, kem/kaiburr.go, kem/lattice.go, kem/lattice_test.go, cmd/onionsize/main.go]
+sources: [kem/mlkem.go, docs/raw/2026-12-05-eprint-papers.md, docs/raw/2026-12-05-owner-direction.md, docs/raw/2026-12-05-kaiburr-reference-code.md, kem/kaiburr.go, kem/lattice.go, kem/lattice_test.go, cmd/onionsize/main.go]
 ---
 
 # Kaiburr
@@ -130,12 +130,13 @@ through packet construction and processing.
 
 ### How each claim is known
 
-Tested, against standard ML-KEM. At k = 3 and k = 4 with ML-KEM's noise and
-compression, the generic code produces the same public keys, ciphertexts,
-shared secrets and rejection secrets as circl (50 seeds at each rank) and as
-Go's `crypto/mlkem` (10 seeds at each rank). This is
-`TestGenericMatchesMLKEM`. It covers all the shared code except the f(t)
-sampler and the uncompressed encoding.
+Tested, against standard ML-KEM. Since 2026-12-05 the exported ML-KEM sets
+([ML-KEM](ml-kem.md)) are this generic code, at k = 2, 3 and 4 with ML-KEM's
+noise and compression. `TestGenericMatchesMLKEM` checks that they produce the
+same public keys, ciphertexts, shared secrets and rejection secrets as circl
+(50 seeds at each rank) and, at k = 3 and 4, as Go's `crypto/mlkem` (10 seeds
+at each rank). It covers all the shared code except the f(t) sampler and the
+uncompressed encoding.
 
 Tested, against the authors' reference code. The authors publish no
 known-answer files, but their C implementation has a `test_vectors` program

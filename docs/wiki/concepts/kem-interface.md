@@ -58,8 +58,8 @@ Eleven schemes implement the interface, listed by `kem.All()` in this order:
 
 | Scheme | File | Backing |
 |---|---|---|
-| [ML-KEM-512, -768, -1024](../schemes/ml-kem.md) | `kem/mlkem.go` | `circlScheme`, an adapter over any circl KEM with a 32-byte secret |
-| [Kaiburr-1792, -4608, -6144](../schemes/kaiburr.md) | `kem/kaiburr.go`, `kem/lattice.go` | `latticeScheme`, a rank-generic ML-KEM with a pluggable noise sampler and compression widths. ML-KEM's own sets are not built on it; they use circl |
+| [ML-KEM-512, -768, -1024](../schemes/ml-kem.md) | `kem/mlkem.go` | `latticeScheme`, with the FIPS 203 parameters for each set |
+| [Kaiburr-1792, -4608, -6144](../schemes/kaiburr.md) | `kem/kaiburr.go`, `kem/lattice.go` | `latticeScheme`, a rank-generic ML-KEM with pluggable noise samplers and compression widths. The three ML-KEM sets in `kem/mlkem.go` are built on it as well |
 | [DHKEM-secp256k1, DHKEM-secp384k1](../schemes/dhkem.md) | `kem/dhkem.go` | `dhkem`, generic over a small `dhGroup` interface |
 | [Three hybrids](../schemes/hybrids.md) | `kem/hybrid.go` | `hybrid`, which combines any two `Scheme` values |
 
@@ -72,10 +72,6 @@ go through the same code.
 
 There are three routes, in increasing order of work.
 
-If circl implements the KEM and its secret is 32 bytes, one line in
-`kem/mlkem.go` wraps it in `circlScheme`. The adapter is not specific to
-ML-KEM.
-
 If the scheme is Diffie-Hellman over some group, implement the five methods
 of `dhGroup` and wrap it in `dhkem`.
 
@@ -83,8 +79,13 @@ Otherwise implement `Scheme` directly. Kaiburr took this route: a Go
 implementation of ML-KEM generalized to module rank 7, 18 or 24, with the
 `f(t)` sampler and uncompressed ciphertexts. Its KeyGen, Encaps and Decaps
 have the same shape as ML-KEM's, and no method of the interface changed.
-Another lattice KEM of the same shape would be a new instance of
-`latticeScheme`. See [the Kaiburr page](../schemes/kaiburr.md) for the
+A new lattice parameter set of the same shape is a new `latticeScheme` value
+in `kem/mlkem.go` or `kem/kaiburr.go`: give it a name, a module rank, the noise
+samplers for the secret and for the encryption errors, and the two compression
+widths. The ML-KEM sets are defined this way. A KEM from a library can be
+wrapped in a test-only adapter like `circlScheme` in `kem/circl_test.go`, to
+check the in-repo code against it; nothing outside tests wraps a library KEM
+now. See [the Kaiburr page](../schemes/kaiburr.md) for the
 implementation and how it is checked.
 
 In each case the scheme also has to be added to `All()` to be found by

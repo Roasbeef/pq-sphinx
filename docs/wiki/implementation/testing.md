@@ -2,7 +2,7 @@
 title: Testing
 type: implementation
 updated: 2026-12-05
-sources: [packet_test.go, failure_test.go, vectors_test.go, kem/kem_test.go, kem/lattice_test.go, testdata/bolt4-failure.json, Makefile]
+sources: [packet_test.go, failure_test.go, vectors_test.go, bench_test.go, kem/kem_test.go, kem/lattice_test.go, kem/circl_test.go, kem/bench_test.go, testdata/bolt4-failure.json, Makefile]
 ---
 
 # Testing
@@ -10,19 +10,24 @@ sources: [packet_test.go, failure_test.go, vectors_test.go, kem/kem_test.go, kem
 What each test establishes and what was actually run. There are thirty-five
 tests and two fuzz targets across two packages: sixteen tests and both fuzz
 targets in the root package, and nineteen tests in `kem`, eight of them in
-`kem_test.go` and eleven in `lattice_test.go`.
+`kem_test.go` and eleven in `lattice_test.go`. There are also three benchmark
+functions, `BenchmarkNewPacket` and `BenchmarkProcess` in the root package and
+`BenchmarkKEM` in `kem`. These counts are from `grep "^func Test"`,
+`grep "^func Fuzz"` and `grep "^func Benchmark"` over the `_test.go` files on
+2026-12-05, and they did not change when the ML-KEM sets moved to the lattice
+code.
 
 ## What was run
 
-On 2026-12-05, after Kaiburr was implemented, `make check` passed. Its test
-step is two commands, `go test -race -count=1 ./...` and then
+On 2026-12-05, after the ML-KEM sets moved to the lattice code, `make check`
+passed. Its test step is two commands, `go test -race -count=1 ./...` and then
 `go test -count=1 -cover ./...`, and the second reported 93.8% statement
-coverage for the root package and 95.6% for `kem`. The command
+coverage for the root package and 95.9% for `kem`. The command
 `cmd/onionsize` has no tests and reports 0%. The two steps are separate
 because the race detector and the coverage counters together made the lattice
 tests exceed the ten-minute test timeout; see [execution.md](../../execution.md).
 Before Kaiburr the figures were 93.3% and 90.8%, from a single command with
-both flags.
+both flags. After Kaiburr and before the move, `kem` was at 95.6%.
 
 A 20-second fuzz run of each target found no failure: `FuzzProcess`
 executed 85,599 inputs and `FuzzFrame` executed 890,332. Those runs were
@@ -77,13 +82,13 @@ parser with bad input, since parsing happens after authentication.
 | `TestRejectsBadInput` | Wrong seed, key and ciphertext lengths are rejected with `ErrSeed`, `ErrPublicKey` and `ErrCiphertext`, and a key from another scheme is `ErrKeyType` |
 | `TestDHKEMRejectsInvalidPoints` | Both curve schemes refuse an encoding that is not a point, refuse a public key 32 bytes longer than their own encoding (65 bytes for secp256k1), and refuse the zero and all-ones scalars with `ErrSeed` |
 | `TestHybridNeedsBothHalves` | Splicing halves of two valid hybrid ciphertexts gives a secret that matches neither |
-| `TestMLKEMMatchesStdlib` | ML-KEM-768 and -1024 agree with `crypto/mlkem` on keys and secrets across twenty seeds, in both directions |
+| `TestMLKEMMatchesStdlib` | ML-KEM-768 and -1024, now running on the lattice code, agree with `crypto/mlkem` on keys and secrets across twenty seeds, in both directions |
 | `TestMLKEMRejectsUnreducedKey` | The FIPS 203 modulus check on public keys is enforced |
 | `TestFieldReduce` | The Barrett reduction is right on every input it can be given, every value below 2q^2 |
 | `TestCompress` | Compression and decompression equal the formulas of FIPS 203 section 4.2.1 evaluated with plain division, for every field element and every width in use |
 | `TestNTT` | The inverse transform undoes the transform, and multiplication in the NTT domain equals a schoolbook product reduced modulo X^256 + 1 |
 | `TestBitPacking` | Every width round-trips, and the bit order of the 12-bit encoding is pinned on a small example |
-| `TestGenericMatchesMLKEM` | The generic lattice code at ML-KEM-768 and -1024 parameters gives the same public keys, ciphertexts, secrets and rejection secrets as circl (50 seeds each) and as `crypto/mlkem` (10 seeds each) |
+| `TestGenericMatchesMLKEM` | The three exported ML-KEM sets, which are the generic lattice code, give the same public keys, ciphertexts, secrets and rejection secrets as circl (50 seeds each) and, for ML-KEM-768 and -1024, as `crypto/mlkem` (10 seeds each). It is the only check on ML-KEM-512 and its eta = 3 sampler |
 | `TestKaiburrNoise` | Feeding the f(t) sampler every t-bit pattern once gives exactly the distribution the paper defines, and fixed patterns pin the bit order to the paper's formula |
 | `TestKaiburrParameters` | Each set's rank, noise and sizes equal the paper's Table 2, and the sampled noise stays in the range the failure analysis assumes |
 | `TestKaiburrRejectsUnreducedKey` | A Kaiburr public key with a coefficient of q or more is rejected on parse |
@@ -100,8 +105,8 @@ caught, not that forgery is infeasible. See
 They do not cross-check the packet format against another implementation,
 because none exists. The [test vectors](test-vectors.md) for it are
 self-generated. The suite has three external references: the standard
-library's ML-KEM and circl, which check the code shared with Kaiburr but not
-its noise sampler; the authors' reference C program, which checks the
+library's ML-KEM and circl (a test-only dependency), which check the ML-KEM
+sets and so the code shared with Kaiburr, but not its noise sampler; the authors' reference C program, which checks the
 Kaiburr sets for the first 100 of its 10,000 iterations; and BOLT 4's
 failure-message vector, which covers the failure path and the key derivation
 and stream cipher it shares with the packet code.
@@ -110,7 +115,7 @@ No test asserts that `Router` leaves a packet that authenticates but fails
 to parse out of the replay log. That is read from the code; see
 [replay protection](../concepts/replay-protection.md).
 
-The lattice code has had no constant-time audit and no benchmark. The Lean
+The lattice code, which now carries all six lattice schemes, has had no constant-time audit. Its speed is measured in [benchmarks](benchmarks.md). The Lean
 library `PqKaiburr` proves some of its arithmetic equal to formulas; see
 [the Kaiburr page](../schemes/kaiburr.md) for exactly what.
 

@@ -71,3 +71,9 @@ and about 200 with the pure Go lattice code that now exists in
 change the decision. It records that the consequence "circl is the faster
 choice" does not hold for a whole hop on that machine, and that the backing
 is now an open question for the owner.
+
+## Addendum, 2026-12-05: superseded in part by ADR-006
+
+The owner moved the ML-KEM sets off circl the same day. See
+[ADR-006](006-ml-kem-on-the-lattice-code.md). The rest of this record
+stands.
