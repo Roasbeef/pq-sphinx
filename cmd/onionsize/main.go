@@ -34,26 +34,29 @@ type row struct {
 }
 
 // rows lists the schemes in table order: the lattice schemes alone, then the
-// hybrids. Kaiburr rows are size-only.
+// hybrids. The Kaiburr hybrids are size-only: nothing stops NewHybrid from
+// building them, but they are not among the schemes the package exports.
 func rows() []row {
 	var (
-		k256 = kem.SizesOf(kem.DHKEMSecp256k1)
-		k384 = kem.SizesOf(kem.DHKEMSecp384k1)
+		k256  = kem.SizesOf(kem.DHKEMSecp256k1)
+		k384  = kem.SizesOf(kem.DHKEMSecp384k1)
+		k1792 = kem.SizesOf(kem.Kaiburr1792)
+		k4608 = kem.SizesOf(kem.Kaiburr4608)
 	)
 
 	return []row{
 		{kem.SizesOf(kem.MLKEM512), true},
 		{kem.SizesOf(kem.MLKEM768), true},
 		{kem.SizesOf(kem.MLKEM1024), true},
-		{kem.Kaiburr1792, false},
-		{kem.Kaiburr4608, false},
-		{kem.Kaiburr6144, false},
+		{k1792, true},
+		{k4608, true},
+		{kem.SizesOf(kem.Kaiburr6144), true},
 		{kem.SizesOf(kem.Secp256k1MLKEM768), true},
 		{kem.SizesOf(kem.Secp384k1MLKEM768), true},
 		{kem.SizesOf(kem.Secp384k1MLKEM1024), true},
-		{k256.Plus(kem.Kaiburr1792), false},
-		{k384.Plus(kem.Kaiburr1792), false},
-		{k384.Plus(kem.Kaiburr4608), false},
+		{k256.Plus(k1792), false},
+		{k384.Plus(k1792), false},
+		{k384.Plus(k4608), false},
 	}
 }
 
