@@ -6,6 +6,9 @@ letfun pmac(k: key, v: bitstring, ct: bitstring, ri: bitstring,
             ad: bitstring) =
     mac(k, (v, ct, ri, ad)).
 
+(* A key everyone knows. *)
+const weakkey: key.
+
 (* The failure message's tag. *)
 letfun ftag(s: shared, m: bitstring) =
     mac(weakkey, m).

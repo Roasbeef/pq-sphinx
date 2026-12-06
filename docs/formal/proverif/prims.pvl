@@ -72,6 +72,3 @@ type session.
 (* A run of the honest hop recorded a replay tag. Declared here so that a
    variant library can constrain it. *)
 event Record(bitstring, session).
-
-(* A key everyone knows, used only by a broken variant. *)
-const weakkey: key.

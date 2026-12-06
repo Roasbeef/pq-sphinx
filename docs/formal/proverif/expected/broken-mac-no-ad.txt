@@ -4,7 +4,12 @@ RESULT not (event(Accept(s,p,a,h,t)) && event(Built(cfg22,s,p,a,h,t))) is false.
 RESULT not (event(Accept(s,p,a,h,t)) && event(Built(cfg31,s,p,a,h,t))) is false.
 RESULT not (event(Accept(s,p,a,h,t)) && event(Built(cfg32,s,p,a,h,t))) is false.
 RESULT not (event(Accept(s,p,a,h,t)) && event(Built(cfg33,s,p,a,h,t))) is false.
-RESULT not event(Forward(s,n,r)) is false.
+RESULT not (event(Forward(s,n,r)) && event(Built(cfg21,s,p,a,h,(n,r)))) is false.
+RESULT not (event(Forward(s,n,r)) && event(Built(cfg31,s,p,a,h,(n,r)))) is false.
+RESULT not (event(Forward(s,n,r)) && event(Built(cfg32,s,p,a,h,(n,r)))) is false.
+RESULT not (event(Accept(s,p,a,h,t)) && event(Built(any1,s,p,a,h,t))) is false.
+RESULT not (event(Accept(s,p,a,h,t)) && event(Built(any2,s,p,a,h,t))) is false.
+RESULT not (event(Accept(s,p,a,h,t)) && event(Built(any3,s,p,a,h,t))) is false.
 RESULT not event(Attributed(cfg11,kemss(pk(skH[]),r),m_1)) is false.
 RESULT not event(Attributed(cfg21,kemss(pk(skH[]),r),m_1)) is false.
 RESULT not event(Attributed(cfg22,kemss(pk(skH[]),r),m_1)) is false.

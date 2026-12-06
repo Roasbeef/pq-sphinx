@@ -87,6 +87,12 @@ contract (atomic, never forgets), not something the model derives. What P8
 then checks is that the tag is a function of the right thing and that the
 forward happens only after the tag is recorded.
 
+**Two fields of the HMAC input are not tested.** Taking the ciphertext out
+of the HMAC changes no result, because the model's KEM already ties one
+ciphertext to one secret, which the specification requires of a real KEM
+and calls the HMAC's coverage a second check on. The version is in the same
+position, since the model has one version.
+
 **One honest key.** A route with two different honest hops is not modelled.
 
 **The failure path is simplified.** The message has no length fields or
@@ -97,7 +103,8 @@ among positions with no order.
 
 Every line is as ProVerif 2.05 reported it on 2026-12-05, and is what
 `expected/spec-implicit.txt` and `expected/spec-explicit.txt` hold. Both
-KEM variants give the same results.
+KEM variants give the same results. The third P4 query says nothing under
+explicit rejection, where no such secret exists.
 
 | Property | Query | Result |
 |---|---|---|
@@ -114,9 +121,10 @@ rejected.
 
 The remaining queries are sanity checks, and each is expected to come out
 false, which is how ProVerif reports that something can happen. They show
-that the honest hop accepts an honestly built packet in each of the six
-arrangements, that it forwards, that a failure is attributed to it at each
-position, and that the adversary reads a payload sent to a key it owns.
+that the honest hop accepts an honestly built packet in each of the nine
+arrangements, that it forwards one at each position that has a successor,
+that a failure is attributed to it at each position, and that the adversary
+reads a payload sent to a key it owns.
 Without these, a model in which nothing runs would pass every query above.
 
 ## Broken variants

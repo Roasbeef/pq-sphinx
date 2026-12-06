@@ -37,6 +37,10 @@ else
 	exit 2
 fi
 
+# A variant takes about thirty seconds. One that has not finished in ten
+# minutes has diverged, and is reported as a failure.
+limit=600
+
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 
@@ -44,7 +48,8 @@ trap 'rm -rf "$out"' EXIT
 for v in "${variants[@]}"; do
 	set -- $v
 	(
-		"${pv[@]}" -lib prims.pvl -lib "$2.pvl" -lib "$3.pvl" sphinx.pv \
+		perl -e 'alarm shift; exec @ARGV' "$limit" \
+			"${pv[@]}" -lib prims.pvl -lib "$2.pvl" -lib "$3.pvl" sphinx.pv \
 			>"$out/$1.log" 2>&1
 		echo $? >"$out/$1.status"
 		grep '^RESULT' "$out/$1.log" >"$out/$1.txt"

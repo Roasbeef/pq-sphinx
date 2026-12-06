@@ -168,8 +168,26 @@ query s: shared, p: bitstring, a: bitstring, h: bitstring, t: bitstring;
     event(Accept(s, p, a, h, t)) && event(Built(cfg33, s, p, a, h, t))
         ==> false.
 
-query s: shared, n: bitstring, r: bitstring;
-    event(Forward(s, n, r)) ==> false.
+(* Sanity, also expected false: the honest hop forwards a packet the origin
+   node built, at each position that has a successor. *)
+query s: shared, p: bitstring, a: bitstring, h: bitstring, n: bitstring,
+      r: bitstring;
+    event(Forward(s, n, r)) && event(Built(cfg21, s, p, a, h, (n, r)))
+        ==> false;
+    event(Forward(s, n, r)) && event(Built(cfg31, s, p, a, h, (n, r)))
+        ==> false;
+    event(Forward(s, n, r)) && event(Built(cfg32, s, p, a, h, (n, r)))
+        ==> false.
+
+(* Sanity, also expected false: the routes on which the adversary picks
+   everything reach the honest hop too. *)
+query s: shared, p: bitstring, a: bitstring, h: bitstring, t: bitstring;
+    event(Accept(s, p, a, h, t)) && event(Built(any1, s, p, a, h, t))
+        ==> false;
+    event(Accept(s, p, a, h, t)) && event(Built(any2, s, p, a, h, t))
+        ==> false;
+    event(Accept(s, p, a, h, t)) && event(Built(any3, s, p, a, h, t))
+        ==> false.
 
 (* Sanity, also expected false: a failure is attributed to the honest hop
    at each position, through as many layers as that position needs. *)
