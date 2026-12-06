@@ -2,7 +2,7 @@
 title: "Source: BOLT 4 as lightning-onion implements it"
 type: source
 updated: 2026-12-05
-sources: [packet.go, process.go, crypto.go, failure.go, failure_test.go, testdata/bolt4-failure.json]
+sources: [docs/raw/2026-12-05-bolt4-route-blinding.md, packet.go, process.go, crypto.go, failure.go, failure_test.go, testdata/bolt4-failure.json]
 ---
 
 # Source: BOLT 4 as lightning-onion implements it
@@ -88,3 +88,11 @@ The claim that the two ChaCha20 variants produce the same keystream is
 argued on the [key schedule](../concepts/key-schedule.md) page. The BOLT 4
 vector supports it for the first 1,060 bytes of a stream. Nothing tests it
 against lightning-onion's own output.
+
+## Route blinding
+
+BOLT 4's "Route Blinding" section was read first-hand on 2026-12-05, from
+the bolts repository at commit `c278aa9`. The points taken from it are in
+[the raw note](../../raw/2026-12-05-bolt4-route-blinding.md), and
+[route blinding with a KEM](../concepts/route-blinding.md) builds on them.
+The file at that commit has no text on trampoline routing.

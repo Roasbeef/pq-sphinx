@@ -42,6 +42,27 @@ lightning-onion (32,768 bytes, see
 [the BOLT 4 source page](sources/bolt4-lightning-onion.md)). None of the
 three is implemented or specified here.
 
+For blinded paths there is now a design note,
+[route blinding with a KEM](concepts/route-blinding.md). It argues that
+they are feasible without changing the packet layout, at the cost of one
+extra ciphertext per blinded hop, and leaves the choice between its
+constructions to the owner.
+
+Trampoline is a different case, because it does not use key blinding. As
+the proposal is usually described, a trampoline onion is a second, smaller
+onion that the sender builds to the trampoline nodes' ordinary keys and
+places in the payload of an outer onion's last hop. Each trampoline node
+peels one layer and builds a fresh outer onion to the next. If that
+description is right, KEM Sphinx needs no new cryptography for it: the
+inner onion is another KEM Sphinx packet with a smaller routing info. The
+cost is size. By the formula in `MaxHops`, an inner onion for three
+trampoline hops at the default frame budget is 3,693 bytes under
+ML-KEM-768 and 9,645 under Kaiburr-1792, and it comes out of the outer
+packet. A trampoline payment to a blinded recipient also has to carry the
+blinded path inside a trampoline payload. This paragraph is argued from
+memory of the proposal. BOLT 4 as read on 2026-12-05 has no trampoline
+text, and no trampoline source has been ingested.
+
 **Blinding for the classical half of a hybrid.** A hybrid ciphertext carries
 one curve point per hop (33 or 48 bytes). In principle the classical half
 could keep using Sphinx blinding, with a single point in the header, and save

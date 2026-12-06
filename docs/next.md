@@ -125,6 +125,10 @@ These are the owner's calls. Nothing in the code presumes an answer.
 - **The combiner.** Split-key PRF, as in Stainton's paper, or a single-hash
   combiner. Depends on the QROM question in the formal plan. Tracked in
   <https://github.com/Roasbeef/pq-sphinx/issues/1>.
+- **Which route blinding construction.** The design note recommends the
+  delegated key (its construction A) and leaves open whether a cheaper
+  second mechanism for paths given to one payer is worth specifying, and
+  whether a node holds a separate key for path ciphertexts.
 
 ## In flight
 
@@ -152,15 +156,14 @@ The numbering below is the order the items were written in, not a ranking.
 
 What follows is a recommendation, not a ruling. Item 7 (unlinkability) is
 already in flight and should be finished and verified first, since it is
-the last check that can still find a flaw in the format itself. After it,
-the item with the most riding on it is item 5, the route blinding design
-note. It is the one piece of BOLT 4 this format has no answer for, and it
-is the most likely remaining source of a wire format change, which would
-invalidate the test vectors and whatever is built on them. That is the same
-reason the owner gave for doing the ProVerif model before Kaiburr. Item 4
-(benchmarks) is small, depends on nothing, and can run beside it. With
-Kaiburr implemented, its numbers are what the owner needs for the open
-choice of mandatory suite and `max_hops`, and that choice is what item 6
+the last check that can still find a flaw in the format itself. The route
+blinding design note (item 5) is written, and its conclusion is that
+blinded paths do not force a change to the packet layout, so the risk it
+was ranked first for is lower than it was. Item 4 (benchmarks) is next
+after unlinkability. It is small and depends on nothing. With Kaiburr
+implemented, its numbers are what the owner needs for the open choice of
+mandatory suite and `max_hops`, and for weighing the extra decapsulation
+and key generation a blinded hop would do. That choice is what item 6
 waits on. Item 3 (the Goose spike) strengthens results that already exist
 and changes no decision, so it ranks below these.
 
@@ -225,14 +228,20 @@ and changes no decision, so it ranks below these.
    Go code is unoptimized. Exit: a table in the wiki copied from
    `go test -bench` output, with the machine named, and the per-hop cost of
    each candidate suite stated next to its size.
-5. **Route blinding.** Design note first. Blinded paths use the blinding
-   this format removes, so this is new design and not a port. Exit: a note
-   under `docs/` that states what a blinded path has to hide and from whom,
-   gives at least two constructions that work with a KEM (for instance
-   per-hop KEM keys published by the recipient, or the recipient
-   pre-building the tail of the onion), says what each costs in bytes per
-   hop against the size tables, and says plainly whether either needs a
-   change to the packet format in the spec. Nothing has been designed yet.
+5. **Route blinding.** The design note is written, on 2026-12-05:
+   [wiki/concepts/route-blinding.md](wiki/concepts/route-blinding.md).
+   Blinded paths are feasible on this format. A lattice KEM key cannot be
+   tweaked, so the recipient hands each hop a fresh key through a
+   ciphertext encapsulated to that hop's node key. The note gives three
+   constructions and recommends the one where the blinded path carries a
+   derived KEM public key per hop. None of them changes the packet layout
+   or the test vectors. The cost is one extra ciphertext in the onion per
+   blinded hop, which takes Kaiburr-1792 from 20 hops to 17 on a route
+   ending in a three-hop blinded path. All of it is argued in prose and
+   computed from the size formula. Nothing is implemented, modelled or
+   measured, and trampoline was reasoned about from memory with no source
+   read. Next for this item: the owner's choice of construction, then spec
+   text and a model with a blinded hop.
 6. **Suite registry.** Once the owner picks: version bytes in the spec, a
    `Suite` table in the code, vectors regenerated.
 7. **Unlinkability in ProVerif or Tamarin.** Step 3 of the formal plan:

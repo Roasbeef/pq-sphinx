@@ -525,7 +525,10 @@ These parts of BOLT #4 are not addressed, and each interacts with the larger
 per-hop cost.
 
 - **Route blinding.** Blinded paths derive per-hop keys by the same blinding
-  that this document removes. A KEM-based replacement is needed.
+  that this document removes. A KEM-based replacement is needed. A design
+  note, [route blinding with a KEM](../wiki/concepts/route-blinding.md),
+  gives candidate constructions, none of which changes the packet layout
+  defined here. Nothing in it is normative.
 - **Onion messages.** They reuse the packet format with a different size
   rule and depend on route blinding.
 - **Trampoline.** A trampoline onion nests inside a payload, so its hops

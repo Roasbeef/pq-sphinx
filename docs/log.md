@@ -308,3 +308,26 @@ benchmarks beside it. The order is marked as a recommendation, since the
 owner has not ruled on it. Exit criteria were added to the benchmark and
 route blinding items.
 Pages: next.
+
+## [2026-12-05] ingest | BOLT 4, Route Blinding section
+
+Read the section first-hand from the bolts repository at commit `c278aa9`,
+with the payload requirements that mention `path_key` and the section's
+rationale. The points taken are in `docs/raw/`; the text is not copied. The
+file has no trampoline text.
+Pages: sources/bolt4-lightning-onion.
+
+## [2026-12-05] query | Is route blinding feasible without re-randomizable keys
+
+The owner asked whether route blinding, and trampoline, are feasible given
+that an ML-KEM key cannot be re-randomized. Filed as a design note. Answer:
+yes for both. For blinded paths the recipient encapsulates to each hop's
+node key and derives a fresh key pair for the hop from the shared secret;
+three constructions are given, with sizes computed from `make sizes` output
+and the `MaxHops` formula. None changes the packet layout. One figure
+contradicts a reading of the size tables: Kaiburr-1792 fits 20 hops, but
+only 17 on a route ending in a three-hop blinded path. Trampoline uses no
+key blinding, so only its size is affected; that part is from memory of the
+proposal, with no source read. Nothing is implemented or modelled.
+Pages: concepts/route-blinding, open-questions, next, index, and a pointer
+from the spec's "Not yet specified" list.
