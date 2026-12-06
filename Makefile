@@ -1,6 +1,6 @@
 # Gates for this repository. docs/execution.md says when to run which.
 
-.PHONY: check fmt-check vet test race fuzz sizes vectors doc-check lean lean-vectors proverif
+.PHONY: check fmt-check vet test race fuzz bench sizes vectors doc-check lean lean-vectors proverif
 
 # The full gate. Run before calling any change done.
 check: fmt-check vet race doc-check
@@ -25,6 +25,11 @@ race:
 fuzz:
 	go test -run xxx -fuzz FuzzProcess -fuzztime 30s .
 	go test -run xxx -fuzz FuzzFrame -fuzztime 30s .
+
+# Time the KEM operations and the packet build and peel for every scheme.
+# docs/wiki/implementation/benchmarks.md says how the recorded run was made.
+bench:
+	go test -run xxx -bench . -count 5 ./...
 
 # Print the packet size tables quoted in the spec and the wiki.
 sizes:
