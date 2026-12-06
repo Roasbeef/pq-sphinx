@@ -231,3 +231,16 @@ The branch `lean-packet-algebra` was fast-forwarded into `main` at
 `3922d18` and pushed, after `make lean` and `make check` both exited 0 on
 it. Updated next and formal/plan, which still described the branch as
 unmerged.
+
+## [2026-12-05] change | ProVerif model of the header
+
+Step 2 of the formal plan. Added `docs/formal/proverif/`: a symbolic model
+with one honest hop, origins for routes of one to three hops, and an
+adversary holding every other key. ProVerif 2.05 reports the queries for
+P4, P5, P8 and P10 true, for a KEM with implicit rejection and one with
+explicit rejection, and reports the matching property false on each of four
+broken variants. `make proverif` runs all six and compares with
+`expected/`. No query found a problem with the format. The first version of
+the variant with the routing info outside the HMAC passed, which led to
+malleability rules for the stream cipher. Updated formal/plan, next, index,
+execution (ProVerif hazards) and the top-level README.

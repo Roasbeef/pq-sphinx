@@ -1,9 +1,11 @@
 # Formal verification plan
 
-Status, 2026-12-05: step 1 is done and on `main`.
+Status, 2026-12-05: steps 1 and 2 are done and on `main`.
 P1, P2 and P3 are proven in Lean over a hand-written model of the
-byte-level algorithm; see [the Lean model](lean/README.md). Steps 2 to 5
-are plan only, and nothing about the scheme's security is proven. Lean 4,
+byte-level algorithm; see [the Lean model](lean/README.md). P4, P5, P8 and
+P10 are checked in ProVerif over a symbolic model with ideal primitives;
+see [the ProVerif model](proverif/README.md). Steps 3 to 5 are plan only.
+Neither result is a proof that the scheme is secure. Lean 4,
 ProVerif, Tamarin, EasyCrypt and TLC are installed on the development
 machine; `docs/execution.md` section 7 says where and how to run each.
 CryptoVerif is not installed.
@@ -376,6 +378,34 @@ the first hop model works; do not maintain both.
 Exit: every query proved or a documented attack trace, with the model in
 `formal/proverif/` and a CI job that runs it.
 
+**Result (2026-12-05).** Done in ProVerif 2.05; the model is in
+[proverif/](proverif/README.md) and `make proverif` runs it. With one
+honest hop, routes of one to three hops, and an adversary who holds every
+other key and picks the associated data, every query for P4, P5, P8 and P10
+comes out true, for a KEM with implicit rejection and for one with explicit
+rejection. Four deliberately broken variants (the HMAC without `ad`, the
+HMAC without the routing info, no replay log, a failure tag not keyed from
+the secret) each make ProVerif report the matching property false. No query
+found a problem with the format. There is no CI job, because the repository
+has no CI; the make target is the gate.
+
+Four things to carry into step 3. The replay log is in the model as an
+assumption (a tag is recorded by at most one run of the hop), so P8 here
+says the forward is guarded by the log and the tag is a function of the
+secret, and no more. The stream cipher needed explicit malleability rules
+before the variant without the routing info under the HMAC was caught; with
+encryption as an opaque term that variant passed. Those rules cover
+replacing a field whose contents the adversary knows, one layer deep; a
+rule for flipping bits of an unknown field made ProVerif not terminate, and
+that is the tagging adversary step 3 cares about, so step 3 has to find
+another way to express it or move to Tamarin. And two broken variants meant
+for P5 (a KEM that leaks its secret, a public stream key) did not terminate
+either, so P5 has only a sanity query in place of a broken variant.
+
+ProVerif was enough for the trace properties, including the replay table,
+so Tamarin was not needed for this step. The choice for step 3 is still
+open, for the reason above.
+
 ### 3. ProVerif or Tamarin: unlinkability (P6, P7)
 
 The targets are layer unlinkability and tail indistinguishability as
@@ -419,8 +449,10 @@ target.
 ## What testing already covers
 
 P1, P2 and P3 are proven in Lean over the model (step 1); the tests below
-check the Go code, which the model transcribes by hand. For the rest, the
-evidence is tests. `TestRandomRoutes` checks P1
+check the Go code, which the model transcribes by hand. P4, P5, P8 and P10
+are checked symbolically in ProVerif (step 2), over an abstraction that is
+further from the Go code than the Lean model is. For the code itself, and
+for the rest, the evidence is tests. `TestRandomRoutes` checks P1
 and P2 on random frame lengths, `TestMalformedFrames`, `TestSmallRoutingInfo`,
 `FuzzProcess` and `FuzzFrame` check P3, `TestTamperingIsDetected` checks
 single-bit cases of P4, `TestPaddingIsRandom` checks the precondition of P7

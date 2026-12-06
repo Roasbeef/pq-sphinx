@@ -126,7 +126,8 @@ Nothing is committed or pushed without the owner asking.
 
 Installed 2026-12-05. Each was run once on a trivial input to confirm that
 it accepts a true statement and, where that is quick to show, rejects a
-false one. None has been run on a model of this protocol.
+false one. Lean and ProVerif have since been run on models of this protocol
+(`make lean`, `make proverif`); the others have not.
 
 | Tool | Version | How to run it | Checked by |
 |---|---|---|---|
@@ -163,3 +164,16 @@ Hazard: the first attempt to install ProVerif stopped at an opam prompt
 about system packages and reported exit 0 through the shell pipeline. Read
 the install log for the line that says the package was installed; do not
 trust the exit status of a chained opam command.
+
+Hazards from the first ProVerif model (2026-12-05):
+
+- `secret` and `fail` are reserved words. Using one as a type or function
+  name gives a bare "Syntax error" at that position and nothing else.
+- A restriction cannot contain a variable of type `time`. Queries can.
+- A destructor that lets the adversary wrap a term in a new function symbol
+  each time it is applied (a blind XOR of a difference into an encrypted
+  field was the case here) makes saturation run without end. So does making
+  a key the protocol encrypts under public. A variant that has not finished
+  in a few minutes, where its siblings take thirty seconds, is not going to.
+- A killed runner can leave `proverif` processes behind, still reading the
+  old files. Check with `pgrep -f proverif` before timing anything.

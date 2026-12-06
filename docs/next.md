@@ -1,10 +1,8 @@
 # Current handoff
 
-Written 2026-12-05 against `main` at `3922d18`, pushed to
-<https://github.com/Roasbeef/pq-sphinx>, which includes the Lean model of
-the packet algebra. Every
-claim below was checked against that tree on that date; re-baseline it, do
-not carry it forward.
+Written 2026-12-05 against `main` at `e3d1281` plus the ProVerif model
+described below. Every claim below was checked against that tree on that
+date; re-baseline it, do not carry it forward.
 
 ## Where it is
 
@@ -29,12 +27,22 @@ The failure path reproduces BOLT 4's own "Returning Errors" vector
 (`testdata/bolt4-failure.json`). That is the only part of the code checked
 against an implementation-independent source.
 
-Step 1 of the formal plan is done on this branch: a hand-written Lean 4
+Step 1 of the formal plan is done: a hand-written Lean 4
 model of the packet algebra, with P1 (round trip), P2 (filler) and P3
 (parser safety) proven and the model checked against all three test
 vectors. `make lean` builds it; `make check` does not, since it needs
 `elan`. These are functional properties. Nothing about the scheme's
 security is proven. See [formal/lean/README.md](formal/lean/README.md).
+
+Step 2 is done too: a ProVerif model of the header as a protocol, in which
+integrity (P4), payload secrecy (P5), replay safety (P8) and failure
+attribution (P10) all come out true for one honest hop on routes of one to
+three hops, and four deliberately broken variants each fail the property
+they should. `make proverif` runs it in about two minutes; `make check`
+does not, since it needs ProVerif. The primitives are ideal and messages
+are terms, so this is evidence about the protocol's logic and not a
+security proof. It found no problem with the format. See
+[formal/proverif/README.md](formal/proverif/README.md).
 
 What exists beyond the code:
 
@@ -45,9 +53,11 @@ What exists beyond the code:
 - [formal/plan.md](formal/plan.md): which properties to prove with which
   tool, and the security model the proofs have to be stated against (the
   Sphinx paper's four properties, the 2020 corrections to them, and where
-  this format differs). Step 1 done, the rest plan only.
+  this format differs). Steps 1 and 2 done, the rest plan only.
 - [formal/lean/](formal/lean/README.md): the Lean model, its proofs, and
   its check against the vectors.
+- [formal/proverif/](formal/proverif/README.md): the ProVerif model, its
+  queries, and the expected results `make proverif` checks against.
 - [adr/](adr/README.md): four decisions.
 - [index.md](index.md) and `wiki/`: the knowledge base, maintained under the
   rules in `AGENTS.md`.
@@ -99,6 +109,9 @@ Check these before starting anything, since another session may hold them.
   Open, nobody working on it.
 
 ## Next, in order
+
+The owner set this order on 2026-12-05: the ProVerif model, then Kaiburr.
+The first is done, so item 1 is next.
 
 1. **Kaiburr in Go.** Write a rank-generic ML-KEM (`k` as a parameter,
    optional ciphertext compression, pluggable noise sampler) behind
@@ -154,11 +167,16 @@ Check these before starting anything, since another session may hold them.
    this format removes, so this is new design and not a port.
 6. **Suite registry.** Once the owner picks: version bytes in the spec, a
    `Suite` table in the code, vectors regenerated.
-7. **ProVerif model.** Step 2 of the formal plan, built to the requirements
-   table in its security-model section so that step 3 can extend it.
-   ProVerif and Tamarin are both installed (see
-   [execution.md](execution.md), section 7); the plan says to pick one after
-   the first hop model works. Before step 4 is
+7. **Unlinkability in ProVerif or Tamarin.** Step 3 of the formal plan:
+   layer unlinkability and tail indistinguishability as equivalences, on
+   top of the step 2 model, whose honest hop already processes any packet
+   under any associated data. Two things from step 2 bear on it. A rule
+   that lets the adversary flip bits of an encrypted field it cannot read
+   made ProVerif not terminate, and that is the tagging adversary these
+   games are about, so either find another way to state it or move to
+   Tamarin, which has XOR built in. And the broken variant to run first is
+   constant padding, which the tool has to break before a proof on random
+   padding means anything. Before step 4 is
    scoped, read Camenisch and Lysyanskaya 2005 and Appendix E of Kuhn, Beck
    and Strufe first-hand; the plan currently has both second-hand.
 8. **Persistent replay log** with pruning, when there is an integration
@@ -186,3 +204,6 @@ Check these before starting anything, since another session may hold them.
 - Secrets are not zeroized.
 - `attribution_data`, onion messages and trampoline are not implemented.
 - No independent implementation has consumed the test vectors.
+- The ProVerif model has one honest key, so a route through two different
+  honest hops is not covered, and its replay log is an assumption, not
+  something it derives.

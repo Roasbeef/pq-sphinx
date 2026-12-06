@@ -118,7 +118,10 @@ What that doesn't give you:
   placeholder, and this format departs from it further (no wide-block
   payload, variable frames). The [formal plan](docs/formal/plan.md) lays
   out what to prove and with which tool, against the onion routing security
-  model from the Sphinx paper and its later corrections.
+  model from the Sphinx paper and its later corrections. Two steps of it
+  are done: the byte-level packet algebra is proven correct in Lean, and
+  integrity, payload secrecy, replay safety and failure attribution check
+  out in a symbolic ProVerif model. Neither says the scheme is secure.
 - No independent implementation has consumed `testdata/vectors.json`.
 - No constant-time Diffie-Hellman, and secrets aren't zeroized.
 - No route blinding, onion messages, trampoline, or attributable failures.
@@ -153,4 +156,6 @@ docs/            Spec, architecture, formal plan, ADRs and the wiki.
 make check   # gofmt, vet, race tests with coverage, doc links
 make fuzz    # the fuzz targets
 make sizes   # the packet size tables
+make lean      # the Lean model and its proofs (needs elan)
+make proverif  # the ProVerif model (needs ProVerif)
 ```
