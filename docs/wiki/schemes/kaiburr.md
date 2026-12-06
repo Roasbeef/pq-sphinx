@@ -2,7 +2,7 @@
 title: Kaiburr
 type: scheme
 updated: 2026-12-05
-sources: [docs/raw/2026-12-05-eprint-papers.md, docs/raw/2026-12-05-owner-direction.md, kem/sizes.go, cmd/onionsize/main.go]
+sources: [docs/raw/2026-12-05-eprint-papers.md, docs/raw/2026-12-05-owner-direction.md, docs/raw/2026-12-05-kaiburr-reference-code.md, kem/kaiburr.go, kem/lattice.go, kem/lattice_test.go, cmd/onionsize/main.go]
 ---
 
 # Kaiburr
@@ -13,9 +13,11 @@ Lyubashevsky and Schwabe in ePrint 2026/2730
 designing around it: "the general idea is that kaiburr can actually give us
 additiona breathing room" ([owner direction](../sources/owner-direction.md)).
 
-**It is not implemented in this repository.** `kem/sizes.go` holds three size
-records, and that is all. Every number on this page is copied from the paper
-unless it says otherwise.
+**It is implemented in this repository**, as three more instances of a
+rank-generic ML-KEM in `kem/lattice.go`; see [Implementation](#implementation)
+below for what that code is and how it is checked. The parameter and cost
+tables in this page are copied from the paper unless a sentence says
+otherwise. The paper is a preprint and Kaiburr is not standardized.
 
 ## What changes from ML-KEM
 
@@ -53,8 +55,9 @@ provable.
 
 The name gives the lattice dimension, 256 times k. Sizes follow from the
 rank: a public key is `384k + 32` bytes and a ciphertext `384(k + 1)` bytes.
-The three records in `kem/sizes.go` match the table, and the comment there
-cites the paper's Table 4.
+The sizes that the three schemes in `kem/kaiburr.go` report match the table;
+`TestWireSizes` and `TestKaiburrParameters` check them, and `make sizes`
+prints them.
 
 For comparison the paper gives 117/106, 181/164 and 253/230 for the three
 [ML-KEM](ml-kem.md) sets under the same scripts. The parameter sets were
@@ -90,14 +93,84 @@ compression, which is a fair summary of how small the delta is. The secret is
 32 bytes. So it implements `kem.Scheme` with no change to the interface. See
 [the KEM interface](../concepts/kem-interface.md).
 
-What a Go implementation would need: ML-KEM's arithmetic generalized to
-arbitrary k, with attention to the accumulator overflow the paper describes
-for k above 4; the `f(t)` sampler; and 12-bit serialization for ciphertexts.
-It could be checked at k = 3 with compression turned back on against
-`crypto/mlkem`, which would validate everything but the sampler and the
-uncompressed encoding. Known-answer tests for the Kaiburr sets themselves
-would have to come from the paper's artifacts. The paper says they are on
-GitHub; the copy read here does not show the URL.
+## Implementation
+
+`kem/lattice.go` is ML-KEM (FIPS 203) written with three things as
+parameters: the module rank `k`, a noise sampler, and the ciphertext
+compression widths `du` and `dv`, where a width of 12 means no compression.
+Everything else (the ring, the modulus, the NTT, the transform with implicit
+rejection, the hashes) is shared. Products in the NTT domain are reduced as
+they are added, so the sum stays reduced at any rank; this avoids the
+accumulator overflow that the paper describes for ranks above 4.
+`kem/kaiburr.go` then defines three schemes on top of it.
+
+| Scheme | Rank k | Noise | Compression `du`, `dv` |
+|---|---:|---|---|
+| `kem.Kaiburr1792` | 7 | f(4) | 12, 12 |
+| `kem.Kaiburr4608` | 18 | f(6) | 12, 12 |
+| `kem.Kaiburr6144` | 24 | f(8) | 12, 12 |
+
+The f(t) sampler reads t bits per coefficient, least significant first, and
+computes `(2*a_t - 1) * (1 - a_1 + 2 * a_1*...*a_(t-1))`. The bit order is
+from section 6.2 and algorithm 1 of the paper, and the match with the
+reference code described below confirms it. The PRF is SHAKE256 over the seed
+and a nonce byte, and supplies `t * 256 / 8` bytes per polynomial, which is
+128, 192 and 256 bytes for t = 4, 6 and 8.
+
+Two behaviors are deliberate. `ParsePublicKey` rejects a public key with a
+coefficient that is not below q, which is the modulus check of FIPS 203 and
+which the reference C code does not make. A ciphertext with such a
+coefficient is not rejected when parsed. It decapsulates to the
+implicit-rejection secret, as in the reference code. Without compression a
+ciphertext coefficient below `4096 - q` has two 12-bit encodings that decrypt
+alike, and the re-encryption check is what tells them apart.
+
+The three schemes are in `kem.All()`, so `TestEndToEnd` runs each of them
+through packet construction and processing.
+
+### How each claim is known
+
+Tested, against standard ML-KEM. At k = 3 and k = 4 with ML-KEM's noise and
+compression, the generic code produces the same public keys, ciphertexts,
+shared secrets and rejection secrets as circl (50 seeds at each rank) and as
+Go's `crypto/mlkem` (10 seeds at each rank). This is
+`TestGenericMatchesMLKEM`. It covers all the shared code except the f(t)
+sampler and the uncompressed encoding.
+
+Tested, against the authors' reference code. The authors publish no
+known-answer files, but their C implementation has a `test_vectors` program
+(see [the source page](../sources/kaiburr-reference-code.md)). Built for
+k = 7, 18 and 24, the SHA-256 of its first 600 output lines, which is 100
+iterations of public key, secret key, ciphertext, both shared secrets and the
+secret for a random rejected ciphertext, equals the SHA-256 of what the Go
+code produces, for all three sets. The hashes are pinned in
+`TestKaiburrMatchesReference`. The program runs 10,000 iterations and only
+the first 100 were compared.
+
+Tested, in pieces. `TestKaiburrNoise` feeds the sampler every t-bit pattern
+once and checks the resulting distribution against the paper's, and pins
+sample values to the formula. `TestKaiburrParameters` pins rank, noise and
+sizes to the paper's table. The field reduction, compression, NTT and bit
+packing each have their own test against a direct formula or a schoolbook
+product; see [testing](../implementation/testing.md).
+
+Proven, for the arithmetic only. The Lean library `PqKaiburr` models the
+field operations, compression, the noise samplers and bit packing of
+`kem/lattice.go` and proves each equal to its formula. It does not prove the
+inverse NTT or ring multiplication, the model is transcribed by hand and not
+extracted from the Go, and these are functional properties, not security. See
+[its README](../../formal/lean/PqKaiburr/README.md).
+
+Not modelled. The ProVerif model treats every KEM as ideal. Kaiburr is an
+implicit-rejection KEM, the case `kem-implicit.pvl` covers, so the symbolic
+result applies to the packet logic around it and says nothing about Kaiburr
+itself.
+
+Not done. There is no constant-time audit. The code avoids secret-dependent
+branches and division in the obvious places, and nothing has checked it.
+There are no benchmarks, so the cost table above is the paper's AVX2 figures
+and not a measurement of this code, which will be slower. Nothing here
+proves that Kaiburr is secure.
 
 ## What it does to the onion
 
@@ -111,5 +184,6 @@ secp384k1. Kaiburr-4608 fits 8 hops and Kaiburr-6144 fits 6.
 The paper positions Kaiburr as a partner for FrodoKEM in hybrids, not as a
 standalone replacement for ML-KEM. It is a preprint, received 2026-11-03. Its
 Jasmin implementations are machine-checked for constant time but not for
-functional correctness, which the paper lists as future work. Kaiburr is not
+functional correctness, which the paper lists as future work. That check
+does not extend to the Go code in this repository. Kaiburr is not
 standardized.

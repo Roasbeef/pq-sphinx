@@ -2,7 +2,7 @@
 title: Open questions
 type: questions
 updated: 2026-12-05
-sources: [docs/raw/2026-12-05-delving-pq-lightning-bolt4-section.md, docs/raw/2026-12-05-owner-direction.md, docs/raw/2026-12-05-eprint-papers.md, params.go, kem/sizes.go]
+sources: [docs/raw/2026-12-05-delving-pq-lightning-bolt4-section.md, docs/raw/2026-12-05-owner-direction.md, docs/raw/2026-12-05-eprint-papers.md, params.go, kem/sizes.go, kem/lattice.go, docs/raw/2026-12-05-kaiburr-reference-code.md]
 ---
 
 # Open questions
@@ -77,10 +77,12 @@ answer.
 
 ## Things not built
 
-**Kaiburr in Go.** [Kaiburr](schemes/kaiburr.md) exists here as three size
-records in `kem/sizes.go`. There is no Go implementation, and this repo holds
-no known-answer tests for it. The paper says its artifacts are on GitHub but
-the copy read here does not show the URL.
+**Kaiburr hybrids and Kaiburr's remaining checks.** [Kaiburr](schemes/kaiburr.md)
+is implemented in Go and matches the authors' reference program for the first
+100 of its 10,000 iterations. The three Kaiburr hybrids are sized but not
+built, since they are not in `kem.All()`. The lattice code has had no
+constant-time audit and no benchmark, and the comparison with the reference
+code has not been run past 100 iterations.
 
 **Replay-log pruning.** `MemoryReplayLog` never forgets a tag. A node needs a
 persistent log and a rule for dropping entries, for instance by HTLC expiry as

@@ -110,6 +110,14 @@ Nothing is committed or pushed without the owner asking.
   range worked.
 - **The secp384k1 dependency is pinned to a commit, not a tag.** It has no
   releases. Updating it is a deliberate `go get` at a named commit.
+- **`-race` together with `-cover` on the lattice code exceeds the test
+  timeout.** `make check` once ran `go test -race -count=1 -cover ./...`.
+  After the rank-generic ML-KEM and the Kaiburr sets landed, the `kem`
+  tests under both flags passed the ten-minute limit, and the gate timed out
+  twice on 2026-12-05 before the cause was found. Each flag alone takes
+  seconds. The Makefile's test step is now two commands, `go test -race
+  -count=1 ./...` and then `go test -count=1 -cover ./...`. If a gate
+  times out, run the two flags separately before suspecting a hang.
 
 ## 6. A body of work, end to end
 

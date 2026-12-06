@@ -27,9 +27,9 @@ pages are in [AGENTS.md](../AGENTS.md), and the history of changes is in
 ## Schemes
 
 - [ML-KEM](wiki/schemes/ml-kem.md): the three FIPS 203 sets, backed by circl and checked against the standard library.
-- [Kaiburr](wiki/schemes/kaiburr.md): ML-KEM at module rank 7, 18 and 24. Sized here, not implemented.
+- [Kaiburr](wiki/schemes/kaiburr.md): ML-KEM at module rank 7, 18 and 24. Implemented in Go and checked against the authors' reference code and standard ML-KEM.
 - [Diffie-Hellman KEMs](wiki/schemes/dhkem.md): hashed ElGamal over secp256k1 and the experimental secp384k1.
-- [The hybrid schemes](wiki/schemes/hybrids.md): the three implemented pairings and the Kaiburr pairings that are only sized.
+- [The hybrid schemes](wiki/schemes/hybrids.md): the three implemented pairings and the Kaiburr pairings, which are only sized.
 
 ## Implementation
 
@@ -41,7 +41,8 @@ pages are in [AGENTS.md](../AGENTS.md), and the history of changes is in
 
 - [Post Quantum Lightning, Layer by Layer](wiki/sources/delving-pq-lightning.md): the owner's Delving Bitcoin post, BOLT 4 section. (2026-12-05)
 - [Stainton, Post Quantum Sphinx](wiki/sources/stainton-pq-sphinx.md): the construction, and its missing security section. (2026-12-05)
-- [Kaiburr, ML-KEM at (much) higher security](wiki/sources/kaiburr-paper.md): the paper behind the Kaiburr sizes. (2026-12-05)
+- [Kaiburr, ML-KEM at (much) higher security](wiki/sources/kaiburr-paper.md): the paper behind the Kaiburr implementation. (2026-12-05)
+- [The Kaiburr reference C implementation](wiki/sources/kaiburr-reference-code.md): the authors' code and the test comparing it with this repo's output, 100 iterations per set. (2026-12-05)
 - [The secp384k1 repository](wiki/sources/secp384k1-repo.md): the curve behind the secp384k1 hybrids, and its warnings. (2026-12-05)
 - [BOLT 4 as lightning-onion implements it](wiki/sources/bolt4-lightning-onion.md): the baseline, and a table of differences. (2026-12-05)
 - [Owner direction](wiki/sources/owner-direction.md): what the owner asked for in the founding session, and one claim that needs a source. (2026-12-05)
@@ -57,6 +58,7 @@ Files in `docs/raw/` are never edited once placed.
 - [Owner direction](raw/2026-12-05-owner-direction.md): the owner's messages, verbatim.
 - [The two ePrint papers](raw/2026-12-05-eprint-papers.md): a stand-in. The PDFs still need to be saved here.
 - [Search for the "N/3 ecdlog speedup"](raw/2026-12-05-ecdlp-claims-search.md): what two secondary pages report about the late-2026 claims, and a summary of the blog post the owner supplied. The papers were not read.
+- [Kaiburr reference code](raw/2026-12-05-kaiburr-reference-code.md): an observation of the authors' reference program and the three hashes of its output. No source is copied.
 - [Onion-routing security model papers](raw/2026-12-05-onion-security-model-papers.md): a stand-in. Records which papers were consulted and how much of each was read.
 - [The LLM wiki gist](raw/2026-12-05-llm-wiki-gist.md): the gist's text, verbatim.
 

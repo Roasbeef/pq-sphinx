@@ -1,21 +1,23 @@
 # Current handoff
 
-Written 2026-12-05 against `main` at `e3d1281` plus the ProVerif model
-described below. Every claim below was checked against that tree on that
+Written 2026-12-05 against the `kaiburr-go` branch, on top of `main` at
+`dfa2ba6`. Every claim below was checked against that tree on that
 date; re-baseline it, do not carry it forward.
 
 ## Where it is
 
-The KEM Sphinx packet format works end to end in Go for eight schemes:
-ML-KEM-512, 768 and 1024, hashed-ElGamal DHKEMs over secp256k1 and
-secp384k1, and three hybrids. A packet is built by `NewPacket`, peeled by
-`Process` at each hop, and a failure message makes the return trip through
+The KEM Sphinx packet format works end to end in Go for eleven schemes:
+ML-KEM-512, 768 and 1024, Kaiburr-1792, -4608 and -6144, hashed-ElGamal
+DHKEMs over secp256k1 and secp384k1, and three hybrids. A packet is built by
+`NewPacket`, peeled by `Process` at each hop, and a failure message makes the return trip through
 `EncryptError`, `WrapError` and `DecryptError`.
 
-`make check` passes: gofmt, vet, `go test -race -count=1 -cover ./...`
-(93.3% of statements in the root package, 90.8% in `kem`), and the doc link
-check. Twenty-second runs of `FuzzProcess` and `FuzzFrame` found
-nothing.
+`make check` passes: gofmt, vet, `go test -race -count=1 ./...` and then
+`go test -count=1 -cover ./...` (93.8% of statements in the root package,
+95.6% in `kem`), and the doc link check. The two test commands are separate
+because the race detector with coverage counters exceeded the ten-minute
+timeout on the lattice tests; see [execution.md](execution.md).
+Twenty-second runs of `FuzzProcess` and `FuzzFrame` found nothing.
 
 An independent review of the code and spec was done once and its findings
 applied; the notebook entry "review pass" lists them. A hand mutation pass
@@ -43,6 +45,29 @@ does not, since it needs ProVerif. The primitives are ideal and messages
 are terms, so this is evidence about the protocol's logic and not a
 security proof. It found no problem with the format. See
 [formal/proverif/README.md](formal/proverif/README.md).
+
+Kaiburr is implemented: `kem/lattice.go` is ML-KEM with the rank, the noise
+sampler and the compression widths as parameters, and `kem/kaiburr.go`
+defines `Kaiburr1792`, `Kaiburr4608` and `Kaiburr6144` on it. It is checked
+in two ways. At k = 3 and k = 4 with ML-KEM's noise and compression the
+generic code equals circl (50 seeds each) and `crypto/mlkem` (10 seeds each).
+At k = 7, 18 and 24 the SHA-256 of the first 100 iterations of output equals
+that of the authors' reference C program, built from
+`swechchhaad/kaiburr-c` at commit `21c01b8`; the authors publish no
+known-answer files. See [wiki/schemes/kaiburr.md](wiki/schemes/kaiburr.md).
+The three Kaiburr hybrids are still sized only, since they are not in
+`kem.All()`.
+
+A second Lean library, `PqKaiburr`, models the field arithmetic,
+compression, noise samplers and bit packing of `kem/lattice.go` and proves
+them equal to their formulas. The inverse NTT and ring multiplication are not
+proven, the model is hand-transcribed, and the properties are functional and
+not about security. `make lean` builds it. See
+[formal/lean/PqKaiburr/README.md](formal/lean/PqKaiburr/README.md).
+
+ProVerif was not extended for Kaiburr. Kaiburr is an implicit-rejection KEM,
+the case `kem-implicit.pvl` covers, and the symbolic model treats every KEM
+as ideal, so it says nothing about Kaiburr itself.
 
 What exists beyond the code:
 
@@ -111,16 +136,24 @@ Check these before starting anything, since another session may hold them.
 ## Next, in order
 
 The owner set this order on 2026-12-05: the ProVerif model, then Kaiburr.
-The first is done, so item 1 is next.
+Both are done. The owner has not ordered the items after them. The next
+candidates are item 3 (the Goose spike) and item 7 (step 3, unlinkability).
 
-1. **Kaiburr in Go.** Write a rank-generic ML-KEM (`k` as a parameter,
-   optional ciphertext compression, pluggable noise sampler) behind
-   `kem.Scheme`. Exit: at `k = 3` and `k = 4` with compression and CBD
-   noise it matches `crypto/mlkem` byte for byte on keys, ciphertexts and
-   secrets; at `k = 7, 18, 24` with the `f(t)` sampler it passes the
-   authors' known-answer tests, which have to be fetched from the paper's
-   repository first. Then `TestEndToEnd` covers it by adding it to
-   `kem.All`, and the size-only entries in `kem/sizes.go` go away.
+1. **Kaiburr in Go.** Done on the `kaiburr-go` branch on 2026-12-05.
+   `kem/lattice.go` is a rank-generic ML-KEM and `kem/kaiburr.go` has the
+   three sets, all with du = dv = 12, in `kem.All()`. At k = 3 and 4 with
+   ML-KEM's noise and compression it equals circl on 50 seeds and
+   `crypto/mlkem` on 10 (`TestGenericMatchesMLKEM`). At k = 7, 18 and 24 the
+   SHA-256 of the first 600 lines of output (100 iterations) equals that of
+   the reference C program's `test_vectors` for all three sets
+   (`TestKaiburrMatchesReference`). The authors publish no known-answer
+   files, so the reference program's output is the only reference data. The
+   three size-only Kaiburr entries in `kem/sizes.go` are gone, and
+   `TestEndToEnd` runs each scheme at 1, 2, 5 and `min(20, MaxHops)` hops,
+   which is 8 for Kaiburr-4608 and 6 for Kaiburr-6144. `ParsePublicKey`
+   rejects a coefficient not below q, which the reference code does not.
+   Not done: a constant-time audit, benchmarks, and the comparison past the
+   first 100 iterations.
 2. **Lean model of the packet algebra.** Done and merged
    to `main` on 2026-12-05, under `docs/formal/lean/`. What is
    proven, with no `sorry` and only Lean's standard axioms:
@@ -204,6 +237,11 @@ The first is done, so item 1 is next.
 - Secrets are not zeroized.
 - `attribution_data`, onion messages and trampoline are not implemented.
 - No independent implementation has consumed the test vectors.
+- The lattice code in `kem/lattice.go` has had no constant-time audit. It
+  avoids secret-dependent branches and division in the obvious places and
+  nothing has checked that.
+- Only the first 100 of the Kaiburr reference program's 10,000 iterations
+  were compared with the Go output.
 - The ProVerif model has one honest key, so a route through two different
   honest hops is not covered, and its replay log is an assumption, not
   something it derives.

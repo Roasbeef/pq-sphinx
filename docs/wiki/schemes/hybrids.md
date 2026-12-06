@@ -45,9 +45,12 @@ it should is part of the key-reuse question in
 | DHKEM-secp384k1+Kaiburr-1792 | 2,768 | 3,120 |
 | DHKEM-secp384k1+Kaiburr-4608 | 6,992 | 7,344 |
 
-These numbers are from the tool's output on 2026-12-05. They become real
-schemes the moment a Kaiburr `Scheme` exists, with one call to `NewHybrid`
-each.
+These numbers are from the tool's output on 2026-12-05. The Kaiburr schemes
+are now implemented, so nothing prevents `NewHybrid` from building these
+three. They are not built because they are not in `kem.All()`, and so no
+test runs a packet through them. The reason they are sized only is that
+nobody has added them, not that something is missing. Whether to add them is
+not decided.
 
 ## What a hybrid costs
 

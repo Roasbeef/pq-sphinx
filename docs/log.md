@@ -249,3 +249,35 @@ that the HMAC's coverage of the ciphertext and the version is not tested,
 to sanity queries for honest forwarding and for the adversary-chosen
 routes, and to a time limit per variant in the runner. Updated the wiki
 overview and security-properties pages.
+
+## [2026-12-05] change | Kaiburr implemented in Go
+
+Kaiburr-1792, -4608 and -6144 are now Go schemes, built on a rank-generic
+ML-KEM in `kem/lattice.go` with the three sets in `kem/kaiburr.go`. `kem.All`
+lists eleven schemes where it listed eight. The generic code equals circl and
+`crypto/mlkem` at k = 3 and 4, and the three sets equal the authors'
+reference C program for the first 100 iterations of its test program. The
+three size-only records in `kem/sizes.go` are gone; the three Kaiburr hybrids
+remain sized only. `make check` runs the race and coverage test passes as two
+commands, and reported 93.8% in the root package and 95.6% in `kem`. A Lean
+library, `PqKaiburr`, proves the field arithmetic, compression, noise
+samplers and bit packing equal to their formulas. Nothing about Kaiburr's
+security is shown. Updated README, architecture, spec (the size table and
+two sentences, no wire text), next, execution (the `-race` with `-cover`
+hazard), index, formal/plan (one paragraph on `PqKaiburr`), and the wiki
+pages overview, open-questions, schemes/kaiburr, schemes/hybrids,
+concepts/kem-interface, concepts/packet-sizes, concepts/security-properties,
+implementation/testing, implementation/code-map, sources/kaiburr-paper and
+sources/owner-direction.
+
+## [2026-12-05] ingest | Kaiburr reference C implementation
+
+Read `github.com/swechchhaad/kaiburr-c` at commit `21c01b8` and built its
+`test_vectors` program for k = 7, 18 and 24. It has no license file, so no
+source was copied. The SHA-256 of the first 600 output lines equals that of
+the Go output for all three sets; the three hashes are recorded in
+`docs/raw/2026-12-05-kaiburr-reference-code.md` and pinned in
+`TestKaiburrMatchesReference`. Only 100 of the program's 10,000 iterations
+were compared. Added the source page `wiki/sources/kaiburr-reference-code.md`,
+resolved the missing repository URL in `wiki/sources/kaiburr-paper.md`, and
+updated `docs/index.md`.

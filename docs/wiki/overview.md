@@ -26,7 +26,7 @@ their sources.
 
 As of 2026-12-05 the packet code works end to end: construction, per-hop
 processing, replay tagging and the failure-message return path, all under
-any of eight KEMs. The tests pass, including a comparison against the
+any of eleven KEMs. The tests pass, including a comparison against the
 standard library's ML-KEM, a set of committed
 [test vectors](implementation/test-vectors.md), and BOLT 4's own failure
 test vector, which the failure path reproduces byte for byte. Three
@@ -59,7 +59,7 @@ describes the seam, and each scheme has a page:
 [ML-KEM](schemes/ml-kem.md), the [Diffie-Hellman KEMs](schemes/dhkem.md),
 the [hybrids](schemes/hybrids.md) built with the
 [combiner](concepts/hybrid-kems.md), and [Kaiburr](schemes/kaiburr.md), which
-is sized but not yet implemented.
+is implemented here and checked against its authors' reference code.
 
 For the code, read the [code map](implementation/code-map.md), then
 [testing](implementation/testing.md). The repo-level

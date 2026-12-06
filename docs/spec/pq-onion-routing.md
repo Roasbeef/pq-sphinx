@@ -107,9 +107,9 @@ unrelated to any honest one. A hop MUST report both the same way; see
 [Onion decryption](#onion-decryption).
 
 The reference implementation fixes these requirements as the Go interface
-`kem.Scheme`. Any scheme that satisfies it can be dropped in. That includes
-schemes without an implementation today, such as Kaiburr [3], which keeps
-ML-KEM's three-algorithm interface and changes only the sizes.
+`kem.Scheme`. Any scheme that satisfies it can be dropped in. Kaiburr [3],
+which keeps ML-KEM's three-algorithm interface and changes only the sizes,
+was added that way, with no change to the interface or to the packet code.
 
 ## Suites
 
@@ -408,16 +408,18 @@ The names used in labels are those the reference implementation reports:
 Derived from the output of `go run ./cmd/onionsize`, which also prints each
 hop's size as a multiple of a 65-byte legacy hop and of a 132-byte TLV hop.
 "Implemented" says whether the reference implementation can build packets
-with the scheme; the Kaiburr rows are computed from the sizes in [3] alone.
+with the scheme. The three Kaiburr hybrids are the rows marked no: their
+sizes are computed from their two halves, and they are not among the
+implemented schemes.
 
 | Scheme | Implemented | Public key | Ciphertext | Per hop |
 |---|---|---:|---:|---:|
 | ML-KEM-512 | yes | 800 | 768 | 900 |
 | ML-KEM-768 | yes | 1,184 | 1,088 | 1,220 |
 | ML-KEM-1024 | yes | 1,568 | 1,568 | 1,700 |
-| Kaiburr-1792 | no | 2,720 | 3,072 | 3,204 |
-| Kaiburr-4608 | no | 6,944 | 7,296 | 7,428 |
-| Kaiburr-6144 | no | 9,248 | 9,600 | 9,732 |
+| Kaiburr-1792 | yes | 2,720 | 3,072 | 3,204 |
+| Kaiburr-4608 | yes | 6,944 | 7,296 | 7,428 |
+| Kaiburr-6144 | yes | 9,248 | 9,600 | 9,732 |
 | DHKEM-secp256k1+ML-KEM-768 | yes | 1,217 | 1,121 | 1,253 |
 | DHKEM-secp384k1+ML-KEM-768 | yes | 1,232 | 1,136 | 1,268 |
 | DHKEM-secp384k1+ML-KEM-1024 | yes | 1,616 | 1,616 | 1,748 |

@@ -440,6 +440,15 @@ The Kaiburr authors proved their decryption-failure bounds in EasyCrypt,
 adapting an existing framework for ML-KEM. If Kaiburr becomes a suite, that
 is the ecosystem to stay compatible with.
 
+A Lean library, `PqKaiburr`, under `lean/PqKaiburr/` (see
+[its README](lean/PqKaiburr/README.md)), models the field arithmetic,
+compression, noise samplers and bit packing of `kem/lattice.go` and proves
+each equal to its formula, including the overflow facts and the Kaiburr
+noise distribution. It does not prove the inverse NTT or ring
+multiplication, the model is transcribed by hand and not extracted from the
+Go, and these are functional properties of the arithmetic, not security. It
+is separate from the EasyCrypt work above, which concerns the failure bound.
+
 A full computational proof of P5 and P6, in the style of the original
 Sphinx paper's reduction and the later corrections to it, is the largest
 item on this list and is a research result in its own right. It should be

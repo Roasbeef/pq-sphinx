@@ -2,7 +2,7 @@
 title: Packet sizes
 type: concept
 updated: 2026-12-05
-sources: [cmd/onionsize/main.go, params.go, kem/sizes.go, docs/raw/2026-12-05-delving-pq-lightning-bolt4-section.md, docs/raw/2026-12-05-eprint-papers.md]
+sources: [cmd/onionsize/main.go, params.go, kem/sizes.go, kem/kaiburr.go, docs/raw/2026-12-05-delving-pq-lightning-bolt4-section.md, docs/raw/2026-12-05-eprint-papers.md]
 ---
 
 # Packet sizes
@@ -36,9 +36,9 @@ Per-hop frame budget: 132 bytes (length, payload, HMAC), plus one ciphertext.
 | ML-KEM-512 | yes | 800 | 768 | 900 | 13.8x | 6.8x |
 | ML-KEM-768 | yes | 1,184 | 1,088 | 1,220 | 18.8x | 9.2x |
 | ML-KEM-1024 | yes | 1,568 | 1,568 | 1,700 | 26.2x | 12.9x |
-| Kaiburr-1792 | no | 2,720 | 3,072 | 3,204 | 49.3x | 24.3x |
-| Kaiburr-4608 | no | 6,944 | 7,296 | 7,428 | 114.3x | 56.3x |
-| Kaiburr-6144 | no | 9,248 | 9,600 | 9,732 | 149.7x | 73.7x |
+| Kaiburr-1792 | yes | 2,720 | 3,072 | 3,204 | 49.3x | 24.3x |
+| Kaiburr-4608 | yes | 6,944 | 7,296 | 7,428 | 114.3x | 56.3x |
+| Kaiburr-6144 | yes | 9,248 | 9,600 | 9,732 | 149.7x | 73.7x |
 | DHKEM-secp256k1+ML-KEM-768 | yes | 1,217 | 1,121 | 1,253 | 19.3x | 9.5x |
 | DHKEM-secp384k1+ML-KEM-768 | yes | 1,232 | 1,136 | 1,268 | 19.5x | 9.6x |
 | DHKEM-secp384k1+ML-KEM-1024 | yes | 1,616 | 1,616 | 1,748 | 26.9x | 13.2x |
@@ -68,9 +68,12 @@ Onion packet size in bytes by maximum hop count. A dash means the packet exceeds
 
 ## Reading the tables
 
-**Implemented** says whether the scheme has Go code behind `kem.Scheme`. The
-Kaiburr rows are computed from the size records in `kem/sizes.go`, which copy
-Table 4 of the Kaiburr paper. See [Kaiburr](../schemes/kaiburr.md).
+**Implemented** says whether the scheme has Go code behind `kem.Scheme` and
+is in `kem.All()`. The sizes of implemented schemes are read from the schemes
+themselves with `kem.SizesOf`. The three Kaiburr hybrids are the only rows
+marked no: `cmd/onionsize` computes them from their parts with `Sizes.Plus`,
+and nothing prevents `NewHybrid` from building them. The Kaiburr sizes agree
+with Table 4 of the Kaiburr paper. See [Kaiburr](../schemes/kaiburr.md).
 
 **Per hop** is the ciphertext plus the 132-byte frame budget.
 

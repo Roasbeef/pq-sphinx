@@ -2,7 +2,7 @@
 title: The KEM interface
 type: concept
 updated: 2026-12-05
-sources: [kem/kem.go, kem/mlkem.go, kem/dhkem.go, kem/hybrid.go, kem/sizes.go, params.go, packet.go, process.go, docs/raw/2026-12-05-owner-direction.md]
+sources: [kem/kem.go, kem/mlkem.go, kem/dhkem.go, kem/hybrid.go, kem/lattice.go, kem/kaiburr.go, kem/sizes.go, params.go, packet.go, process.go, docs/raw/2026-12-05-owner-direction.md]
 ---
 
 # The KEM interface
@@ -54,15 +54,16 @@ keys, but not to the onion.
 
 ## What is behind it today
 
-Eight schemes implement the interface, listed by `kem.All()`:
+Eleven schemes implement the interface, listed by `kem.All()` in this order:
 
 | Scheme | File | Backing |
 |---|---|---|
 | [ML-KEM-512, -768, -1024](../schemes/ml-kem.md) | `kem/mlkem.go` | `circlScheme`, an adapter over any circl KEM with a 32-byte secret |
+| [Kaiburr-1792, -4608, -6144](../schemes/kaiburr.md) | `kem/kaiburr.go`, `kem/lattice.go` | `latticeScheme`, a rank-generic ML-KEM with a pluggable noise sampler and compression widths. ML-KEM's own sets are not built on it; they use circl |
 | [DHKEM-secp256k1, DHKEM-secp384k1](../schemes/dhkem.md) | `kem/dhkem.go` | `dhkem`, generic over a small `dhGroup` interface |
 | [Three hybrids](../schemes/hybrids.md) | `kem/hybrid.go` | `hybrid`, which combines any two `Scheme` values |
 
-`TestEndToEnd` in the root package runs the packet code under all eight, at
+`TestEndToEnd` in the root package runs the packet code under all eleven, at
 four route lengths each, which is the evidence that the seam holds: schemes
 with 33-byte and 1,616-byte ciphertexts, with explicit and implicit rejection,
 go through the same code.
@@ -78,23 +79,25 @@ ML-KEM.
 If the scheme is Diffie-Hellman over some group, implement the five methods
 of `dhGroup` and wrap it in `dhkem`.
 
-Otherwise implement `Scheme` directly. For Kaiburr that means a Go
+Otherwise implement `Scheme` directly. Kaiburr took this route: a Go
 implementation of ML-KEM generalized to module rank 7, 18 or 24, with the
 `f(t)` sampler and uncompressed ciphertexts. Its KeyGen, Encaps and Decaps
-have the same shape as ML-KEM's, so no method of the interface needs to
-change. See [the Kaiburr page](../schemes/kaiburr.md) for what that involves
-and [open questions](../open-questions.md) for its status.
+have the same shape as ML-KEM's, and no method of the interface changed.
+Another lattice KEM of the same shape would be a new instance of
+`latticeScheme`. See [the Kaiburr page](../schemes/kaiburr.md) for the
+implementation and how it is checked.
 
 In each case the scheme also has to be added to `All()` to be found by
 `ByName`, and to the size table in `TestWireSizes`, which fails if the two
 lists differ in length.
 
-## Schemes without code
+## Size records
 
 `kem.Sizes` in `kem/sizes.go` describes a scheme by name, public key size and
-ciphertext size only. It exists so the [size tooling](packet-sizes.md) can
-reason about Kaiburr before there is an implementation. `Sizes.Plus` adds two
-records the way `NewHybrid` concatenates two schemes.
+ciphertext size only. `kem.SizesOf` reads one from an implemented scheme, and
+`Sizes.Plus` adds two records the way `NewHybrid` concatenates two schemes.
+The [size tooling](packet-sizes.md) uses them to print the three
+Kaiburr hybrids, which are not in `kem.All()`, without building them.
 
 ## Things the interface does not handle
 

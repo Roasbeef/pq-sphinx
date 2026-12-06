@@ -49,6 +49,9 @@ two sizes. Implemented today:
 | ML-KEM-512 | 800 | 768 | 900 |
 | ML-KEM-768 | 1,184 | 1,088 | 1,220 |
 | ML-KEM-1024 | 1,568 | 1,568 | 1,700 |
+| Kaiburr-1792 | 2,720 | 3,072 | 3,204 |
+| Kaiburr-4608 | 6,944 | 7,296 | 7,428 |
+| Kaiburr-6144 | 9,248 | 9,600 | 9,732 |
 | DHKEM-secp256k1+ML-KEM-768 | 1,217 | 1,121 | 1,253 |
 | DHKEM-secp384k1+ML-KEM-768 | 1,232 | 1,136 | 1,268 |
 | DHKEM-secp384k1+ML-KEM-1024 | 1,616 | 1,616 | 1,748 |
@@ -64,11 +67,13 @@ bytes on a 1,220 byte hop.
 The cost of all this is size: `max_hops * (C + 132) + 33` bytes for a
 packet. With ML-KEM-768 a 20 hop packet is 24,433 bytes.
 
-The interface is shaped so that [Kaiburr](https://eprint.iacr.org/2026/2730)
-(ML-KEM at a much higher security margin, same three algorithm API) drops
-in once it has a Go implementation. Its sizes are already in the size
-tooling, and they show something useful: the 65,535 byte Lightning message
-limit, not the KEM, is what bounds how much margin can be bought.
+[Kaiburr](https://eprint.iacr.org/2026/2730) (ML-KEM at a much higher
+security margin, same three algorithm API) is implemented behind the same
+interface, as a rank-generic ML-KEM. For its first 100 iterations it matches
+the authors' reference C program byte for byte. It has had no
+constant-time audit and no benchmark, and the paper is a preprint. Its sizes
+show something useful: the 65,535 byte Lightning message limit, not the KEM,
+is what bounds how much margin can be bought.
 
 | Scheme | 4 hops | 8 hops | 20 hops | Max hops in one message |
 |---|---:|---:|---:|---:|
@@ -80,7 +85,8 @@ limit, not the KEM, is what bounds how much margin can be bought.
 | Kaiburr-4608 | 29,745 | 59,457 | - | 8 |
 
 So Kaiburr-1792 still reaches 20 hops in a single message, even hybridized,
-and Kaiburr-4608 fits 8. Run `make sizes` for the full tables.
+and Kaiburr-4608 fits 8. The hybrid rows with Kaiburr are computed from their
+two halves and are not built or tested. Run `make sizes` for the full tables.
 
 ## Use
 

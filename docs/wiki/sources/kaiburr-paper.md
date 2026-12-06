@@ -2,7 +2,7 @@
 title: "Source: Kaiburr, ML-KEM at (much) higher security"
 type: source
 updated: 2026-12-05
-sources: [docs/raw/2026-12-05-eprint-papers.md]
+sources: [docs/raw/2026-12-05-eprint-papers.md, docs/raw/2026-12-05-kaiburr-reference-code.md]
 ---
 
 # Source: Kaiburr, ML-KEM at (much) higher security
@@ -75,8 +75,15 @@ correctness. The paper lists extending the ML-KEM correctness proof to
 Kaiburr as future work.
 
 The paper says its software and scripts are publicly available on GitHub. The
-link is a hyperlink in the PDF and its target was not visible in the copy
-read, so the URL is not recorded here.
+link was not visible in the copy first read. The repositories were found
+later by reading GitHub on 2026-12-05: `swechchhaad/kaiburr-c` (the reference
+C code, read at commit `21c01b8`), `swechchhaad/kaiburr-jasmin`,
+`swechchhaad/acc`, `swechchhaad/kaiburr-bounds` and `cryptojedi/kaiburr`.
+Only the first was used; see
+[the reference code source page](kaiburr-reference-code.md). A mirror of the
+PDF is at <https://cryptojedi.org/papers/kaiburr-20261103.pdf>, and pages 3 to
+15 were read from it on 2026-12-05, to check the sampler's bit order against
+section 6.2 and algorithm 1.
 
 The paper discloses that some EasyCrypt proof adaptation and some tests were
 produced with the help of an AI model.

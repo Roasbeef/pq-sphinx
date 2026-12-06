@@ -20,7 +20,7 @@ verified technical claims.
 | Solid documentation and an LLM wiki | This wiki, on the pattern of [the gist](llm-wiki-gist.md) |
 | Adopt loom's `next.md` and execution system | [next.md](../../next.md), [execution.md](../../execution.md), [notebook.md](../../notebook.md) |
 | Make the base ML-KEM easy to swap for Kaiburr | The `kem.Scheme` seam. See [the KEM interface](../concepts/kem-interface.md) |
-| Kaiburr gives additional breathing room | Size records and tables for [Kaiburr](../schemes/kaiburr.md). No implementation yet |
+| Kaiburr gives additional breathing room | [Kaiburr](../schemes/kaiburr.md) is implemented behind `kem.Scheme`, with size tables |
 | Look at secp384k1 to keep the hybrid alive | [DHKEM-secp384k1](../schemes/dhkem.md) and two [hybrids](../schemes/hybrids.md) |
 | An RFC-like specification to replace the onion routing BOLT | The [specification draft](../../spec/pq-onion-routing.md) |
 | Use formal systems to prove the scheme secure | The [formal plan](../../formal/plan.md). Its first step, the [Lean model](../../formal/lean/README.md), proves the packet algebra correct. Nothing about security is proven yet |

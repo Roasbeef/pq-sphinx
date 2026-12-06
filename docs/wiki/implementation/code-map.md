@@ -2,7 +2,7 @@
 title: Code map
 type: implementation
 updated: 2026-12-05
-sources: [params.go, crypto.go, packet.go, process.go, failure.go, kem/kem.go, kem/mlkem.go, kem/dhkem.go, kem/hybrid.go, kem/sizes.go, cmd/onionsize/main.go, go.mod, docs/formal/lean/gen/main.go]
+sources: [params.go, crypto.go, packet.go, process.go, failure.go, kem/kem.go, kem/mlkem.go, kem/dhkem.go, kem/hybrid.go, kem/lattice.go, kem/kaiburr.go, kem/sizes.go, cmd/onionsize/main.go, go.mod, docs/formal/lean/gen/main.go]
 ---
 
 # Code map
@@ -49,7 +49,9 @@ The KEM seam and everything behind it. See
 | `kem/mlkem.go` | `MLKEM512`, `MLKEM768`, `MLKEM1024`, and the `circlScheme` adapter they share. See [ML-KEM](../schemes/ml-kem.md) |
 | `kem/dhkem.go` | `DHKEMSecp256k1`, `DHKEMSecp384k1`, the generic `dhkem`, the `dhGroup` interface and its two implementations. See [DHKEM](../schemes/dhkem.md) |
 | `kem/hybrid.go` | `NewHybrid`, the `hybrid` type with its `combine` function, and the three named hybrids. See [hybrids](../schemes/hybrids.md) |
-| `kem/sizes.go` | `Sizes`, `SizesOf`, `Sizes.Plus`, and the three Kaiburr size records. See [Kaiburr](../schemes/kaiburr.md) |
+| `kem/lattice.go` | `latticeScheme`, ML-KEM (FIPS 203) with the module rank, the noise sampler and the compression widths as parameters, with the field arithmetic, NTT, bit packing, `cbd2` and the f(t) sampler it needs |
+| `kem/kaiburr.go` | `Kaiburr1792`, `Kaiburr4608` and `Kaiburr6144`, each a `latticeScheme` at rank 7, 18 or 24. See [Kaiburr](../schemes/kaiburr.md) |
+| `kem/sizes.go` | `Sizes`, `SizesOf` and `Sizes.Plus`, which `cmd/onionsize` uses for the Kaiburr hybrids that are sized but not built |
 
 ## Command `cmd/onionsize`
 
@@ -99,6 +101,6 @@ as a reference.
 
 ## What is not in the code
 
-There is no Kaiburr implementation, no persistent replay log, no blinded-path
+There is no persistent replay log, no blinded-path
 or trampoline support, no onion-message variant and no logging. The
 [open questions](../open-questions.md) page says why for each.

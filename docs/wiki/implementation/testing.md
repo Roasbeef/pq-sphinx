@@ -2,23 +2,27 @@
 title: Testing
 type: implementation
 updated: 2026-12-05
-sources: [packet_test.go, failure_test.go, vectors_test.go, kem/kem_test.go, testdata/bolt4-failure.json]
+sources: [packet_test.go, failure_test.go, vectors_test.go, kem/kem_test.go, kem/lattice_test.go, testdata/bolt4-failure.json, Makefile]
 ---
 
 # Testing
 
-What each test establishes and what was actually run. There are twenty-four
+What each test establishes and what was actually run. There are thirty-five
 tests and two fuzz targets across two packages: sixteen tests and both fuzz
-targets in the root package, and eight tests in `kem`.
+targets in the root package, and nineteen tests in `kem`, eight of them in
+`kem_test.go` and eleven in `lattice_test.go`.
 
 ## What was run
 
-On 2026-12-05, after the changes logged that day, `make check` passed and
-`go test -race -count=1 -cover ./...` reported 93.3% statement coverage for
-the root package and 90.8% for `kem`. The command `cmd/onionsize` has no
-tests and reports 0%. An earlier run the same day reported 92.4% for the
-root package, before `TestTamperingIsDetected` gained its checks of
-`Process` on hand-built packets.
+On 2026-12-05, after Kaiburr was implemented, `make check` passed. Its test
+step is two commands, `go test -race -count=1 ./...` and then
+`go test -count=1 -cover ./...`, and the second reported 93.8% statement
+coverage for the root package and 95.6% for `kem`. The command
+`cmd/onionsize` has no tests and reports 0%. The two steps are separate
+because the race detector and the coverage counters together made the lattice
+tests exceed the ten-minute test timeout; see [execution.md](../../execution.md).
+Before Kaiburr the figures were 93.3% and 90.8%, from a single command with
+both flags.
 
 A 20-second fuzz run of each target found no failure: `FuzzProcess`
 executed 85,599 inputs and `FuzzFrame` executed 890,332. Those runs were
@@ -33,7 +37,7 @@ No mutation testing, benchmark or timing measurement has been run.
 | Test | What it establishes |
 |---|---|
 | `TestPacketSizesMatchPost` | The geometry reproduces all eighteen cells of the Delving post's max-N table for ML-KEM-512, -768 and -1024 |
-| `TestEndToEnd` | Under each of the eight schemes, routes of 1, 2, 5 and 20 hops deliver every payload, and the sender's secrets match what each hop derives. The 20-hop case fills the routing info to the byte |
+| `TestEndToEnd` | Under each of the eleven schemes, routes of 1, 2, 5 and the largest tested length deliver every payload, and the sender's secrets match what each hop derives. The largest tested length is `min(20, MaxHops(...))`: 20 for most schemes, 8 for Kaiburr-4608 and 6 for Kaiburr-6144, whose 20-hop packets would exceed one Lightning message. That last case fills the routing info to the byte |
 | `TestRouteMustFit` | A route that exactly fills the routing info is accepted, one byte more is `ErrRoute`, and so is an empty route |
 | `TestParamsValidate` | A packet over the message limit, a missing KEM and a routing info of 40 bytes are each `ErrParams`, and a routing info of 41 bytes, the smallest that holds a frame with a nine-byte length prefix, is accepted |
 | `TestTamperingIsDetected` | A bit flipped at every thirteenth byte and at the last byte is rejected, at the first hop and at the second, under ML-KEM-768 and a secp384k1 hybrid. Wrong associated data and the wrong hop's key are `ErrHMAC` too, and so is the packet relabelled as another version at a hop that speaks that version with the same key. A private key from another scheme is `kem.ErrKeyType`, not `ErrHMAC`. `Process` handed a `Packet` built by hand repeats the checks `DecodePacket` makes: a wrong version is `ErrVersion`, and a short routing info or a long ciphertext is `ErrPacketSize` |
@@ -65,7 +69,7 @@ parser with bad input, since parsing happens after authentication.
 
 | Test | What it establishes |
 |---|---|
-| `TestWireSizes` | Public key and ciphertext sizes of all eight schemes equal the published values, and `ByName` finds each |
+| `TestWireSizes` | Public key and ciphertext sizes of all eleven schemes equal the published values, and `ByName` finds each |
 | `TestRoundTrip` | For every scheme: decapsulation recovers the secret, key derivation and encapsulation are deterministic in their seeds, a public key survives its encoding, and a new seed gives a new ciphertext and secret |
 | `TestCiphertextBinding` | No single-bit change to a ciphertext decapsulates to the original secret. Every byte is tried for ciphertexts up to 256 bytes, every 37th for longer ones |
 | `TestRejectsBadInput` | Wrong seed, key and ciphertext lengths are rejected with `ErrSeed`, `ErrPublicKey` and `ErrCiphertext`, and a key from another scheme is `ErrKeyType` |
@@ -73,6 +77,17 @@ parser with bad input, since parsing happens after authentication.
 | `TestHybridNeedsBothHalves` | Splicing halves of two valid hybrid ciphertexts gives a secret that matches neither |
 | `TestMLKEMMatchesStdlib` | ML-KEM-768 and -1024 agree with `crypto/mlkem` on keys and secrets across twenty seeds, in both directions |
 | `TestMLKEMRejectsUnreducedKey` | The FIPS 203 modulus check on public keys is enforced |
+| `TestFieldReduce` | The Barrett reduction is right on every input it can be given, every value below 2q^2 |
+| `TestCompress` | Compression and decompression equal the formulas of FIPS 203 section 4.2.1 evaluated with plain division, for every field element and every width in use |
+| `TestNTT` | The inverse transform undoes the transform, and multiplication in the NTT domain equals a schoolbook product reduced modulo X^256 + 1 |
+| `TestBitPacking` | Every width round-trips, and the bit order of the 12-bit encoding is pinned on a small example |
+| `TestGenericMatchesMLKEM` | The generic lattice code at ML-KEM-768 and -1024 parameters gives the same public keys, ciphertexts, secrets and rejection secrets as circl (50 seeds each) and as `crypto/mlkem` (10 seeds each) |
+| `TestKaiburrNoise` | Feeding the f(t) sampler every t-bit pattern once gives exactly the distribution the paper defines, and fixed patterns pin the bit order to the paper's formula |
+| `TestKaiburrParameters` | Each set's rank, noise and sizes equal the paper's Table 2, and the sampled noise stays in the range the failure analysis assumes |
+| `TestKaiburrRejectsUnreducedKey` | A Kaiburr public key with a coefficient of q or more is rejected on parse |
+| `TestKaiburrUnreducedCiphertext` | A ciphertext with a coefficient of q or more is not accepted as an encoding of the same secret, and decapsulates to the rejection secret |
+| `TestKaiburrRankSeparation` | One seed gives unrelated public seeds at different ranks, so the rank is bound into key generation |
+| `TestKaiburrMatchesReference` | For each set, the SHA-256 of the first 100 iterations of output equals that of the authors' reference C program, built for k = 7, 18 and 24. See [the source page](../sources/kaiburr-reference-code.md) |
 
 ## What the tests do not show
 
@@ -82,14 +97,20 @@ caught, not that forgery is infeasible. See
 
 They do not cross-check the packet format against another implementation,
 because none exists. The [test vectors](test-vectors.md) for it are
-self-generated. The suite has two external references: the standard
-library's ML-KEM, and BOLT 4's failure-message vector, which covers the
-failure path and the key derivation and stream cipher it shares with the
-packet code.
+self-generated. The suite has three external references: the standard
+library's ML-KEM and circl, which check the code shared with Kaiburr but not
+its noise sampler; the authors' reference C program, which checks the
+Kaiburr sets for the first 100 of its 10,000 iterations; and BOLT 4's
+failure-message vector, which covers the failure path and the key derivation
+and stream cipher it shares with the packet code.
 
 No test asserts that `Router` leaves a packet that authenticates but fails
 to parse out of the replay log. That is read from the code; see
 [replay protection](../concepts/replay-protection.md).
+
+The lattice code has had no constant-time audit and no benchmark. The Lean
+library `PqKaiburr` proves some of its arithmetic equal to formulas; see
+[the Kaiburr page](../schemes/kaiburr.md) for exactly what.
 
 The coverage figures count statements, not branches. The uncovered remainder
 has not been itemized on this page.

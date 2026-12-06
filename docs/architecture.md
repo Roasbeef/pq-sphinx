@@ -36,7 +36,9 @@ flowchart TB
         ml["circlScheme (mlkem.go)<br/>ML-KEM-512, 768, 1024"]
         dh["dhkem (dhkem.go)<br/>secp256k1, secp384k1"]
         hy["hybrid (hybrid.go)<br/>split-key PRF combiner"]
-        sz["Sizes (sizes.go)<br/>Kaiburr, size only"]
+        la["latticeScheme (lattice.go)<br/>rank-generic ML-KEM"]
+        kb["Kaiburr1792, 4608, 6144<br/>(kaiburr.go)"]
+        sz["Sizes (sizes.go)<br/>SizesOf, Plus"]
     end
 
     np -- "kem.Encapsulate per hop" --> sc
@@ -48,6 +50,8 @@ flowchart TB
     pa -- "CiphertextSize" --> sc
     ml -. implements .-> sc
     dh -. implements .-> sc
+    la -. implements .-> sc
+    kb -- "instances of" --> la
     hy -. implements .-> sc
     hy -- "wraps two" --> sc
 ```
@@ -64,7 +68,8 @@ a new scheme plugs into.
 | `Router` | The pairing of one private key with one `ReplayLog`. | Persistence or pruning of the log. `MemoryReplayLog` never forgets a tag. |
 | `failure.go` | The BOLT 4 failure packet: HMAC, padding to at least 256 bytes, one ChaCha20 layer per hop. | `attribution_data`, BOLT 4's fixed 27 decryption iterations, and the failure codes themselves. |
 | `kem.Scheme` implementations | Key derivation, encapsulation, decapsulation, and public key validation, all deterministic in their seeds. | Randomness. `kem.GenerateKey` and `kem.Encapsulate` read seeds from the caller's `io.Reader`. |
-| `kem.Sizes` | The public key and ciphertext lengths of Kaiburr, for `cmd/onionsize`. | Any cryptography. Kaiburr has no implementation here. |
+| `latticeScheme` | ML-KEM with the module rank, noise sampler and compression widths as parameters, and the three Kaiburr sets built from it. | The ML-KEM sets, which use circl. Constant-time behavior, which nobody has checked. |
+| `kem.Sizes` | The public key and ciphertext lengths of a scheme, read with `SizesOf` and added with `Plus`, for `cmd/onionsize`. | Any cryptography. The three Kaiburr hybrids exist here only as sizes. |
 
 ## Packet layout
 
@@ -259,13 +264,14 @@ exist.
 
 Every implementation checks that a key it is handed is its own and returns
 `ErrKeyType` otherwise, so a key for one scheme is never interpreted under
-another. `kem.All` lists the eight implemented schemes; it drives the
+another. `kem.All` lists the eleven implemented schemes; it drives the
 table-driven tests, so a scheme added there is exercised end to end without
 new test code.
 
 Adding a scheme means writing a type that satisfies `Scheme` and adding it
-to `All`. Nothing in the root package changes. `cmd/onionsize` already
-reports the packet sizes Kaiburr would produce, from `kem.Sizes` alone.
+to `All`. Nothing in the root package changes. `cmd/onionsize` reads the
+sizes of implemented schemes with `kem.SizesOf`, and computes the three
+Kaiburr hybrids, which are not in `All`, with `Sizes.Plus`.
 
 ## Concurrency
 
@@ -290,7 +296,7 @@ required to be safe for concurrent use; `crypto/rand.Reader` is.
   tests use 1.
 - Route blinding, onion messages, trampoline and `attribution_data` are not
   implemented. `DecryptError` does not run BOLT 4's fixed 27 iterations.
-- Kaiburr is present as sizes only.
+- The three Kaiburr hybrids are present as sizes only. The lattice code has had no constant-time audit.
 - `MemoryReplayLog` is the only `ReplayLog`. Nothing persists or prunes
   tags.
 - Secrets are not zeroized after use, and neither `dhkem` is constant time.
