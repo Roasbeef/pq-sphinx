@@ -1,9 +1,10 @@
 # Current handoff
 
-Written 2026-12-05 against `main` at `8772a50`. Whether it is pushed is
-whatever `git status` says; check, do not assume. Every
-claim below was checked against that tree on that date; re-baseline it, do
-not carry it forward.
+Written 2026-12-05 against `main` at `8772a50`, with one later commit that
+only touched this file. `origin/main` was at the same commit when this was
+written; `git status` is the check, do not assume. Every claim below was
+checked against that tree on that date; re-baseline it, do not carry it
+forward.
 
 ## Where it is
 
@@ -69,6 +70,19 @@ proven, the model is hand-transcribed, and the properties are functional and
 not about security. `make lean` builds it. See
 [formal/lean/PqKaiburr/README.md](formal/lean/PqKaiburr/README.md).
 
+Step 3 is done as well: layer unlinkability (five games) and tail
+indistinguishability (three games) are stated as ProVerif `choice`
+equivalences, on routes of two and three hops with one honest hop, and all
+come out true for the format as specified under the implicit, explicit and
+malleable KEM models. The broken variants fail where they should (zero
+padding fails TI, an HMAC without the routing info, associated data or
+ciphertext fails LU, no replay log fails both, a leaky KEM fails all). A
+Tamarin model of the tagging attack with XOR falsifies `blind_flip` as
+specified and verifies it with the routing info in the HMAC. `make
+proverif-step3` and `make tamarin` rerun it. It found no weakness in the
+format and is not a security proof; the limits are in
+[formal/proverif/unlinkability.md](formal/proverif/unlinkability.md).
+
 ProVerif was not extended for Kaiburr. Kaiburr is an implicit-rejection KEM,
 the case `kem-implicit.pvl` covers, and the symbolic model treats every KEM
 as ideal, so it says nothing about Kaiburr itself.
@@ -82,11 +96,12 @@ What exists beyond the code:
 - [formal/plan.md](formal/plan.md): which properties to prove with which
   tool, and the security model the proofs have to be stated against (the
   Sphinx paper's four properties, the 2020 corrections to them, and where
-  this format differs). Steps 1 and 2 done, the rest plan only.
+  this format differs). Steps 1 to 3 done, the rest plan only.
 - [formal/lean/](formal/lean/README.md): the Lean model, its proofs, and
   its check against the vectors.
 - [formal/proverif/](formal/proverif/README.md): the ProVerif model, its
   queries, and the expected results `make proverif` checks against.
+- [formal/tamarin/](formal/tamarin/README.md): the tagging model with XOR.
 - [adr/](adr/README.md): six decisions.
 - [index.md](index.md) and `wiki/`: the knowledge base, maintained under the
   rules in `AGENTS.md`.
@@ -115,6 +130,11 @@ Do not re-litigate these without new information. Each has an ADR.
   only (spec, KEM requirements and Integrity).
 - The proof targets for anonymity are layer unlinkability and tail
   indistinguishability, not the original four properties (formal plan).
+- The SIMD vector code for the lattice arithmetic is not merged. The
+  package is experimental and amd64 only, `GOEXPERIMENT=simd` slows
+  unrelated code on the benchmark host, and the code is outside the Lean
+  model. It is kept in `docs/raw/2026-12-05-simd-experiment.md`. The owner
+  may overrule this.
 
 ## Deliberately left open
 
@@ -138,6 +158,13 @@ These are the owner's calls. Nothing in the code presumes an answer.
   (ADR-005). Still open: whether a cheaper second mechanism for paths given
   to one payer is worth specifying, and whether a node holds a separate key
   for path ciphertexts.
+
+- **Whether to merge the SIMD code** behind its build tag, given the
+  numbers in [benchmarks](wiki/implementation/benchmarks.md).
+- **Reporting the circl slowdown upstream.** Outward-facing, so the owner's
+  go-ahead is needed first. Nobody has checked whether it is known.
+- **The duplicate stdlib block in `TestGenericMatchesMLKEM`**, which
+  `TestMLKEMMatchesStdlib` now covers. Removing a test is the owner's call.
 
 ## In flight
 
@@ -302,6 +329,7 @@ that already exist and changes no decision, so it ranks below these.
   and nobody has checked whether it is already known there.
 - Only the first 100 of the Kaiburr reference program's 10,000 iterations
   were compared with the Go output.
-- The ProVerif model has one honest key, so a route through two different
-  honest hops is not covered, and its replay log is an assumption, not
-  something it derives.
+- The ProVerif trace model covers two honest hops (`two-honest.pv`), but
+  the equivalence games have one honest hop, XOR is not inside them, and
+  routes stop at three hops. The replay log is an assumption, not something
+  the model derives.
