@@ -14,8 +14,12 @@ vet:
 test:
 	go test ./...
 
+# The race run and the coverage run are separate commands. Together, every
+# coverage counter becomes an atomic that the race detector instruments, and
+# the lattice arithmetic in kem then runs past the test timeout.
 race:
-	go test -race -count=1 -cover ./...
+	go test -race -count=1 ./...
+	go test -count=1 -cover ./...
 
 # A short fuzz run of the packet processor and of the frame parser.
 fuzz:
