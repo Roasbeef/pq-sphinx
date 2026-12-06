@@ -11,9 +11,9 @@ import (
 // code those sets, so neither can run at any other rank. Kaiburr needs
 // exactly that: the same ring, modulus, transform and Fujisaki-Okamoto
 // construction at ranks 7, 18 and 24, with a different noise distribution and
-// no compression. Keeping one implementation for both means the Kaiburr sets
-// inherit every check the generic code passes against a standard ML-KEM
-// implementation at ranks 3 and 4.
+// no compression. The three standard sets run on this code too. Keeping one
+// implementation for both means the Kaiburr sets inherit every check the
+// code passes against circl and the standard library at ranks 2, 3 and 4.
 //
 // The code favors being easy to compare with FIPS 203 over speed. Secret
 // values are handled without secret-dependent branches or table lookups, but
@@ -226,6 +226,21 @@ var cbd2 = noiseSampler{
 	},
 }
 
+// cbd3 is the centered binomial distribution with eta = 3, which ML-KEM-512
+// uses for its keys and its encryption randomness. A coefficient is the sum
+// of three bits minus the sum of the next three.
+var cbd3 = noiseSampler{
+	bits: 6,
+	sample: func(f *poly, buf []byte) {
+		for i := range f {
+			b := 6 * i
+			x := bitAt(buf, b) + bitAt(buf, b+1) + bitAt(buf, b+2)
+			y := bitAt(buf, b+3) + bitAt(buf, b+4) + bitAt(buf, b+5)
+			f[i] = feSub(fieldElement(x), fieldElement(y))
+		}
+	},
+}
+
 // kaiburrNoise returns the sampler for Kaiburr's noise family f(t) (the
 // paper's algorithm 1, with the bit order of its section 6.2). A coefficient
 // takes t bits a_1 to a_t, least significant first, and is
@@ -361,10 +376,13 @@ type latticeScheme struct {
 	// k is the module rank.
 	k int
 
-	// noise samples the secret, the error and the encryption randomness.
-	// FIPS 203 allows two different distributions; every parameter set
-	// here uses one.
+	// noise samples the secret and the error of a key, and the
+	// randomness vector of an encryption (eta_1 in FIPS 203).
 	noise noiseSampler
+
+	// encNoise samples the two error terms of an encryption (eta_2).
+	// Only ML-KEM-512 uses a different distribution here.
+	encNoise noiseSampler
 
 	// du and dv are the bits per coefficient of the two ciphertext
 	// parts. 12 means no compression.
@@ -436,10 +454,10 @@ func (l *latticeScheme) EncapSeedSize() int {
 	return latticeSeedSize
 }
 
-// sampleNoise fills f with noise from the given seed and counter, and
+// sampleNoise fills f with noise from the given sampler, seed and counter, and
 // advances the counter (the PRF of FIPS 203, section 4.1).
-func (l *latticeScheme) sampleNoise(f *poly, seed []byte, counter *byte) {
-	buf := make([]byte, l.noise.bits*latticeN/8)
+func sampleNoise(noise noiseSampler, f *poly, seed []byte, counter *byte) {
+	buf := make([]byte, noise.bits*latticeN/8)
 
 	xof := sha3.NewSHAKE256()
 	xof.Write(seed)
@@ -447,7 +465,7 @@ func (l *latticeScheme) sampleNoise(f *poly, seed []byte, counter *byte) {
 	xof.Read(buf)
 	*counter++
 
-	l.noise.sample(f, buf)
+	noise.sample(f, buf)
 }
 
 // DeriveKeyPair derives a key pair from seed (FIPS 203, algorithms 13 and
@@ -466,11 +484,11 @@ func (l *latticeScheme) DeriveKeyPair(seed []byte) (PrivateKey, error) {
 	var counter byte
 	s := make([]poly, l.k)
 	for i := range s {
-		l.sampleNoise(&s[i], sigma, &counter)
+		sampleNoise(l.noise, &s[i], sigma, &counter)
 	}
 	e := make([]poly, l.k)
 	for i := range e {
-		l.sampleNoise(&e[i], sigma, &counter)
+		sampleNoise(l.noise, &e[i], sigma, &counter)
 	}
 	for i := range s {
 		ntt(&s[i])
@@ -532,14 +550,14 @@ func (l *latticeScheme) encrypt(pk *latticePublicKey, m, r []byte) []byte {
 	var counter byte
 	y := make([]poly, l.k)
 	for i := range y {
-		l.sampleNoise(&y[i], r, &counter)
+		sampleNoise(l.noise, &y[i], r, &counter)
 	}
 	e1 := make([]poly, l.k)
 	for i := range e1 {
-		l.sampleNoise(&e1[i], r, &counter)
+		sampleNoise(l.encNoise, &e1[i], r, &counter)
 	}
 	var e2 poly
-	l.sampleNoise(&e2, r, &counter)
+	sampleNoise(l.encNoise, &e2, r, &counter)
 
 	for i := range y {
 		ntt(&y[i])

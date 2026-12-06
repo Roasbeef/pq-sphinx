@@ -247,7 +247,7 @@ func TestHybridNeedsBothHalves(t *testing.T) {
 	}
 }
 
-// TestMLKEMMatchesStdlib checks the circl-backed ML-KEM-768 and ML-KEM-1024
+// TestMLKEMMatchesStdlib checks ML-KEM-768 and ML-KEM-1024
 // against the standard library's FIPS 203 implementation: the same seed gives
 // the same public key, and each side decapsulates the other's ciphertexts.
 func TestMLKEMMatchesStdlib(t *testing.T) {

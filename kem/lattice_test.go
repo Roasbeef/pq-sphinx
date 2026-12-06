@@ -12,18 +12,6 @@ import (
 	"golang.org/x/crypto/sha3"
 )
 
-// The generic implementation at the parameters of ML-KEM-768 and ML-KEM-1024.
-// They exist only to be compared with implementations of the standard, which
-// is the check that the code shared with the Kaiburr sets is right.
-var (
-	genericMLKEM768 = &latticeScheme{
-		name: "generic ML-KEM-768", k: 3, noise: cbd2, du: 10, dv: 4,
-	}
-	genericMLKEM1024 = &latticeScheme{
-		name: "generic ML-KEM-1024", k: 4, noise: cbd2, du: 11, dv: 5,
-	}
-)
-
 // TestFieldReduce checks the Barrett reduction on every input it can be
 // given, which is every value below 2q^2.
 func TestFieldReduce(t *testing.T) {
@@ -131,25 +119,27 @@ func TestBitPacking(t *testing.T) {
 	require.Equal(t, []byte{0x23, 0xc1, 0xab}, packBits(nil, &in, 12)[:3])
 }
 
-// TestGenericMatchesMLKEM checks the generic implementation, at the
-// parameters of ML-KEM-768 and ML-KEM-1024, against circl and against the
+// TestGenericMatchesMLKEM checks the three ML-KEM sets, which run on the
+// generic implementation, against circl, and the two larger ones against the
 // standard library: the same seeds give the same public key, ciphertext and
 // secret, and the same secret for ciphertexts that have to be rejected. This
-// covers everything the Kaiburr sets use except their noise sampler and the
+// is the only check on ML-KEM-512 and on its eta = 3 sampler, and it covers
+// everything the Kaiburr sets use except their noise sampler and the
 // uncompressed ciphertext encoding.
 func TestGenericMatchesMLKEM(t *testing.T) {
 	t.Parallel()
 
 	pairs := []struct {
-		generic *latticeScheme
+		generic Scheme
 		circl   Scheme
 	}{
-		{genericMLKEM768, MLKEM768},
-		{genericMLKEM1024, MLKEM1024},
+		{MLKEM512, circlMLKEM512},
+		{MLKEM768, circlMLKEM768},
+		{MLKEM1024, circlMLKEM1024},
 	}
 
 	for _, p := range pairs {
-		rng := seeded(p.generic.name)
+		rng := seeded("generic " + p.generic.Name())
 		keySeed := make([]byte, p.generic.KeySeedSize())
 		encSeed := make([]byte, p.generic.EncapSeedSize())
 
@@ -213,7 +203,7 @@ func TestGenericMatchesMLKEM(t *testing.T) {
 	for range 10 {
 		rng.Read(seed)
 
-		sk, err := genericMLKEM768.DeriveKeyPair(seed)
+		sk, err := MLKEM768.DeriveKeyPair(seed)
 		require.NoError(t, err)
 		std, err := mlkem.NewDecapsulationKey768(seed)
 		require.NoError(t, err)
@@ -221,11 +211,11 @@ func TestGenericMatchesMLKEM(t *testing.T) {
 			t, std.EncapsulationKey().Bytes(), sk.Public().Bytes(),
 		)
 		stdSS, stdCT := std.EncapsulationKey().Encapsulate()
-		ss, err := genericMLKEM768.Decapsulate(sk, stdCT)
+		ss, err := MLKEM768.Decapsulate(sk, stdCT)
 		require.NoError(t, err)
 		require.Equal(t, stdSS, ss[:])
 
-		sk, err = genericMLKEM1024.DeriveKeyPair(seed)
+		sk, err = MLKEM1024.DeriveKeyPair(seed)
 		require.NoError(t, err)
 		std1024, err := mlkem.NewDecapsulationKey1024(seed)
 		require.NoError(t, err)
@@ -234,7 +224,7 @@ func TestGenericMatchesMLKEM(t *testing.T) {
 			sk.Public().Bytes(),
 		)
 		stdSS, stdCT = std1024.EncapsulationKey().Encapsulate()
-		ss, err = genericMLKEM1024.Decapsulate(sk, stdCT)
+		ss, err = MLKEM1024.Decapsulate(sk, stdCT)
 		require.NoError(t, err)
 		require.Equal(t, stdSS, ss[:])
 	}
@@ -349,7 +339,7 @@ func TestKaiburrParameters(t *testing.T) {
 
 		var f poly
 		var counter byte
-		l.sampleNoise(&f, []byte(l.name), &counter)
+		sampleNoise(l.noise, &f, []byte(l.name), &counter)
 		require.EqualValues(t, 1, counter)
 		for _, c := range f {
 			require.LessOrEqual(t, centered(c), 2)

@@ -14,19 +14,22 @@ package kem
 var (
 	// Kaiburr1792 has module rank 7 and noise f(4).
 	Kaiburr1792 Scheme = &latticeScheme{
-		name: "Kaiburr-1792", k: 7, noise: kaiburrNoise(4),
+		name: "Kaiburr-1792", k: 7,
+		noise: kaiburrNoise(4), encNoise: kaiburrNoise(4),
 		du: 12, dv: 12,
 	}
 
 	// Kaiburr4608 has module rank 18 and noise f(6).
 	Kaiburr4608 Scheme = &latticeScheme{
-		name: "Kaiburr-4608", k: 18, noise: kaiburrNoise(6),
+		name: "Kaiburr-4608", k: 18,
+		noise: kaiburrNoise(6), encNoise: kaiburrNoise(6),
 		du: 12, dv: 12,
 	}
 
 	// Kaiburr6144 has module rank 24 and noise f(8).
 	Kaiburr6144 Scheme = &latticeScheme{
-		name: "Kaiburr-6144", k: 24, noise: kaiburrNoise(8),
+		name: "Kaiburr-6144", k: 24,
+		noise: kaiburrNoise(8), encNoise: kaiburrNoise(8),
 		du: 12, dv: 12,
 	}
 )
