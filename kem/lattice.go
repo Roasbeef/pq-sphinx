@@ -212,8 +212,9 @@ func bitAt(buf []byte, i int) uint16 {
 }
 
 // cbd2 is the centered binomial distribution with eta = 2 (FIPS 203,
-// algorithm 8), the noise of ML-KEM-768 and ML-KEM-1024. A coefficient is the
-// sum of two bits minus the sum of the next two.
+// algorithm 8), the noise of ML-KEM-768 and ML-KEM-1024 and of the encryption
+// error terms of ML-KEM-512. A coefficient is the sum of two bits minus the
+// sum of the next two.
 var cbd2 = noiseSampler{
 	bits: 4,
 	sample: func(f *poly, buf []byte) {
