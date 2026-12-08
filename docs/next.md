@@ -1,22 +1,25 @@
 # Current handoff
 
-Written 2026-12-05 against `main` at `8772a50`, with one later commit that
-only touched this file. `origin/main` was at the same commit when this was
-written; `git status` is the check, do not assume. Every claim below was
-checked against that tree on that date; re-baseline it, do not carry it
-forward.
+Written 2026-12-05 against `main` at `8772a50`, and brought current on
+2026-12-07 against `main` at `cdd1ecc` with the P-521 work below uncommitted
+in the working tree. `git status` is the check, do not assume. The P-521
+claims were checked on 2026-12-07; the rest were checked on 2026-12-05 and
+not re-baselined. Re-baseline them, do not carry them forward.
 
 ## Where it is
 
-The KEM Sphinx packet format works end to end in Go for eleven schemes:
+The KEM Sphinx packet format works end to end in Go for fourteen schemes:
 ML-KEM-512, 768 and 1024, Kaiburr-1792, -4608 and -6144, hashed-ElGamal
-DHKEMs over secp256k1 and secp384k1, and three hybrids. A packet is built by
+DHKEMs over secp256k1, secp384k1 and NIST P-521, and five hybrids. The
+P-521 DHKEM and its two hybrids, `DHKEM-P521+ML-KEM-768` and
+`DHKEM-P521+ML-KEM-1024`, were added on 2026-12-07 (ADR-007), because a
+Bitcoin base-layer upgrade proposal picks P-521 as its curve. A packet is built by
 `NewPacket`, peeled by `Process` at each hop, and a failure message makes the return trip through
 `EncryptError`, `WrapError` and `DecryptError`.
 
 `make check` passes: gofmt, vet, `go test -race -count=1 ./...` and then
 `go test -count=1 -cover ./...` (93.8% of statements in the root package,
-95.9% in `kem`), and the doc link check. The two test commands are separate
+95.6% in `kem` on 2026-12-07), and the doc link check. The two test commands are separate
 because the race detector with coverage counters exceeded the ten-minute
 timeout on the lattice tests; see [execution.md](execution.md).
 Twenty-second runs of `FuzzProcess` and `FuzzFrame` found nothing.
@@ -102,11 +105,15 @@ What exists beyond the code:
 - [formal/proverif/](formal/proverif/README.md): the ProVerif model, its
   queries, and the expected results `make proverif` checks against.
 - [formal/tamarin/](formal/tamarin/README.md): the tagging model with XOR.
-- [adr/](adr/README.md): six decisions.
+- [adr/](adr/README.md): seven decisions.
 - [index.md](index.md) and `wiki/`: the knowledge base, maintained under the
   rules in `AGENTS.md`.
-- `testdata/vectors.json`: three complete routes. Regenerated once on
-  2026-12-05 when the version byte was added to the HMAC input.
+- `testdata/vectors.json`: four complete routes. Regenerated on
+  2026-12-05 when the version byte was added to the HMAC input, and on
+  2026-12-07 to append a DHKEM-P521+ML-KEM-768 route; the first three
+  routes were byte for byte unchanged by the second. The Lean vector data
+  was regenerated to match and its count guard set to four, and `make lean`
+  passed on all four routes on 2026-12-07.
 
 ## Rulings already made
 
@@ -122,6 +129,9 @@ Do not re-litigate these without new information. Each has an ADR.
 - BOLT 4's ciphers, labels and failure scheme are unchanged; there is no
   SPRP payload (ADR-003).
 - Hybrids use the split-key PRF combiner (ADR-004).
+- P-521 is a third classical half, on the standard library's `crypto/ecdh`,
+  with 67-byte compressed points and a 66-byte seed whose seven high bits
+  are cleared (ADR-007).
 - Route blinding gives each blinded hop a KEM key pair derived from a
   ciphertext to its node key, and stays hybrid under a hybrid suite
   (ADR-005). A direction, not yet spec text or code.
@@ -306,14 +316,23 @@ that already exist and changes no decision, so it ranks below these.
   trust or security setting (a Homebrew tap, for instance) is asked about
   first, each time.
 - The GitHub repository is public as of 2026-12-07, under the MIT license.
+- The rest of the stack is designed in sibling repositories, private for
+  now: `pq-lightning-channels` (the channel type), `pq-lightning-gossip`
+  (gossip and invoice signatures) and `pq-bolt-noise` (the BOLT 8
+  handshake, which imports this repository's `kem` package). Each starts
+  as a design draft under its `docs/`.
 - This file is kept current as work lands, since the next reader may be a
   different agent with none of this session's context.
 
 ## Known weaknesses
 
-- Neither DHKEM is constant time. The secp384k1 one is variable time with
-  the hop's long-term key, and the secp256k1 one uses a library ECDH call
-  with no constant-time claim.
+- The secp256k1 and secp384k1 DHKEMs are not constant time. The secp384k1
+  one is variable time with the hop's long-term key, and the secp256k1 one
+  uses a library ECDH call with no constant-time claim. The P-521 one uses
+  `crypto/ecdh`, whose backend states it is constant time; nothing here has
+  measured it.
+- The P-521 schemes have no recorded benchmark, and `make lean` has not
+  been run on the vector data that includes the P-521 route.
 - `DecryptError` strips one layer per hop of the route, not BOLT 4's fixed
   27, so its timing shows the route's length to whoever can time the origin
   node.

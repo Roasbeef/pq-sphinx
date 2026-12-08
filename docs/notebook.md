@@ -165,3 +165,43 @@ and `conv_lhs` tactics are Mathlib's and are not available.
 
 The model is not extracted from the Go code, and the failure path is not
 modelled.
+
+## 2026-12-07: a DHKEM over P-521
+
+### Going in
+
+The `dhGroup` interface was expected to take a third curve with no change
+to `dhkem`, and the standard library's `crypto/ecdh` was expected to cover
+everything but point compression.
+
+### What happened
+
+Both held. Two things were not obvious from the start. The seed rule the
+other curves use, reading the seed as the scalar and rejecting it if it is
+not below the order, fails for P-521: its 66-byte seed carries seven bits
+more than the order, so about 127 of every 128 uniform seeds would be
+rejected. Clearing those seven bits keeps the rule and the rejection bound.
+And because the Diffie-Hellman value is an x-coordinate, a wrong parity bit
+in a compressed public key passes every round trip; only a comparison with
+an independent compressor (`TestP521CompressedEncoding`) catches it. A hand
+mutation confirmed that.
+
+RFC 5903's 521-bit vector matched on the first run, both public keys and
+the shared x-coordinate. The Delving post was read through the site's JSON
+endpoint on 2026-12-07; it gives no point encoding.
+
+### Measured
+
+One pass of `go test ./kem -run xxx -bench` with `-count 1`, on the
+development machine (darwin/arm64, Go 1.27.3), not the benchmark host and
+not idle-checked: DHKEM-P521 `Decapsulate` 884,269 ns/op and `Encapsulate`
+1,091,851 ns/op, against 79,609 and 107,237 for DHKEM-secp256k1 in the same
+pass. So a P-521 decapsulation costs about eleven times a secp256k1 one
+here. Part of that is avoidable: `p521Group.dh` builds an `ecdh.PrivateKey`
+from the scalar on every call, which computes the public key again. Not
+changed, since nothing yet depends on the speed.
+
+### Not done
+
+No benchmark of the P-521 schemes was recorded on the benchmark host. `make lean` was run after
+this entry was first written and passed on the regenerated vector data. No timing measurement of `crypto/ecdh`.

@@ -1,7 +1,7 @@
 ---
 title: Benchmarks
 type: implementation
-updated: 2026-12-05
+updated: 2026-12-07
 sources: [docs/raw/2026-12-05-benchmarks.md, docs/raw/2026-12-05-benchmarks-after-switch.md, docs/raw/2026-12-05-simd-experiment.md, bench_test.go, kem/bench_test.go, Makefile]
 ---
 
@@ -14,6 +14,11 @@ tables are from [the second run](../../raw/2026-12-05-benchmarks-after-switch.md
 made after the ML-KEM sets moved off circl. The largest spread between the
 fastest and slowest of five passes in that run was 12.9% of the median;
 most were under 3%.
+
+Both runs predate the P-521 schemes added on 2026-12-07
+([ADR-007](../../adr/007-p521-dhkem.md)). `BenchmarkKEM` and the packet
+benchmarks iterate over `kem.All()`, so `make bench` now covers them, but no
+P-521 run has been recorded and this page has no figure for them.
 
 ## How it was run
 

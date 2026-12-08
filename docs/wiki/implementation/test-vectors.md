@@ -1,35 +1,42 @@
 ---
 title: Test vectors
 type: implementation
-updated: 2026-12-05
+updated: 2026-12-07
 sources: [vectors_test.go, testdata/vectors.json, packet_test.go, packet.go]
 ---
 
 # Test vectors
 
-`testdata/vectors.json` holds three complete routes: parameters, randomness,
+`testdata/vectors.json` holds four complete routes: parameters, randomness,
 keys, and the packet as each hop receives it. They exist so that a second
 implementation of the format can check itself against this one, and so that
 an accidental change to the wire format here fails a test.
 
 ## The vectors
 
-Read from the file on 2026-12-05:
+Read from the file on 2026-12-07:
 
 | Name | KEM | Hop cap | Routing info | Hops used | Packet size |
 |---|---|---:|---:|---:|---:|
 | ML-KEM-768, three of four hops | ML-KEM-768 | 4 | 3,792 | 3 | 4,913 |
 | secp384k1 hybrid, single hop | DHKEM-secp384k1+ML-KEM-768 | 2 | 1,400 | 1 | 2,569 |
 | secp256k1 hybrid, full route | DHKEM-secp256k1+ML-KEM-768 | 2 | 1,385 | 2 | 2,539 |
+| P-521 hybrid, two of three hops | DHKEM-P521+ML-KEM-768 | 3 | 2,706 | 2 | 3,894 |
 
 The first has a route shorter than its cap and an empty payload at the middle
 hop. The second is a single-hop route. The third fills the routing info
-exactly, with 99-byte payloads. All use version byte 1, the value the tests
+exactly, with 99-byte payloads. The fourth, the only one with P-521, has a
+route one hop shorter than its cap. All use version byte 1, the value the tests
 use; the specification has not assigned a version.
 
 The file was regenerated on 2026-12-05, on purpose, when the version byte
 was added to the packet HMAC input. Sizes did not change. Every `packet`
 field did, because every HMAC did. See [the log](../../log.md).
+
+The fourth route was appended on 2026-12-07, on purpose, when the P-521
+hybrids were added ([ADR-007](../../adr/007-p521-dhkem.md)). The first three
+routes were compared before and after with `jq` and `cmp` and are byte for
+byte unchanged; `git diff` shows only added lines.
 
 ## File format
 
@@ -100,8 +107,8 @@ in [the log](../../log.md) and, if the format changed, in the
 ## Limits
 
 The vectors were produced by the implementation they test. They pin
-behavior, they do not validate it. No vector covers ML-KEM-512, ML-KEM-1024
-or the secp384k1 hybrid with ML-KEM-1024, and none includes a failure
+behavior, they do not validate it. No vector covers ML-KEM-512, ML-KEM-1024,
+the secp384k1 hybrid with ML-KEM-1024 or the P-521 hybrid with ML-KEM-1024, and none includes a failure
 message.
 
 The failure path has a vector of its own in a separate file,

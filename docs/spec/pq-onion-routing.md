@@ -358,9 +358,11 @@ section 5.1]. It is not post-quantum. It exists to be one half of a hybrid.
 - `KeyGen`: a uniform scalar `x` in `[1, q-1]` and the point `x*G`. In
   the reference implementation and the test vectors a seed is the scalar
   itself, as a fixed-length big-endian integer (32 bytes for `secp256k1`,
-  48 for `secp384k1`). A seed that is zero or not below `q` is an error,
+  48 for `secp384k1`, 66 for `P521`). For `P521` the seven high bits of the
+  first byte are cleared before the seed is read, since the group order is
+  just below 2^521. A seed that is zero or not below `q` is an error,
   not reduced or retried; for uniform bytes that has probability below
-  2^-127 on both curves.
+  2^-127 on every curve here.
 - `Encaps(pk)`: draw a scalar `e` the same way, let `E = e*G`, and return
   `ct = E`, `ss = KDF(e*pk, pk, E)`.
 - `Decaps(x, ct)`: reject `ct` if it is not the encoding of a point on the
@@ -377,12 +379,24 @@ fixed-length big-endian integer.
 |---|---|---|
 | `secp256k1` | 33-byte compressed SEC 1 | 32 bytes |
 | `secp384k1` | 48-byte x-coordinate only | 48 bytes |
+| `P521` | 67-byte compressed SEC 1 | 66 bytes |
 
 An x-only encoding names a point up to sign, and the x-coordinate of a
 scalar multiple does not depend on that sign, so x-only Diffie-Hellman is
 well defined. `secp384k1` is the 384-bit curve of [4]. It has had no
 outside review and its reference implementation is not constant time; a
 suite that names it is experimental.
+
+`P521` is NIST P-521, also called secp521r1, chosen because a proposal for
+a Bitcoin cryptography upgrade [9] picks it as its curve. Its points use
+the compressed SEC 1 encoding: a byte `0x02` or `0x03` for the parity of
+`y`, then the 66-byte x-coordinate. `Decaps` and public key parsing MUST
+reject any other prefix, including the uncompressed `0x04`, an
+x-coordinate not below the field prime, and an x-coordinate with no point
+on the curve. The compressed form is used rather than x-only because it is
+the standard encoding other P-521 software reads, at one byte more. The
+reference implementation's group operation reproduces the 521-bit test
+vector of RFC 5903 [10], whose shared secret is the same x-coordinate.
 
 ### Hybrid
 
@@ -401,7 +415,7 @@ ciphertexts, so the output is unpredictable unless both secrets are known.
 
 The names used in labels are those the reference implementation reports:
 `ML-KEM-512`, `ML-KEM-768`, `ML-KEM-1024`, `DHKEM-secp256k1`,
-`DHKEM-secp384k1`.
+`DHKEM-secp384k1`, `DHKEM-P521`.
 
 ## Packet sizes
 
@@ -423,6 +437,8 @@ implemented schemes.
 | DHKEM-secp256k1+ML-KEM-768 | yes | 1,217 | 1,121 | 1,253 |
 | DHKEM-secp384k1+ML-KEM-768 | yes | 1,232 | 1,136 | 1,268 |
 | DHKEM-secp384k1+ML-KEM-1024 | yes | 1,616 | 1,616 | 1,748 |
+| DHKEM-P521+ML-KEM-768 | yes | 1,251 | 1,155 | 1,287 |
+| DHKEM-P521+ML-KEM-1024 | yes | 1,635 | 1,635 | 1,767 |
 | DHKEM-secp256k1+Kaiburr-1792 | no | 2,753 | 3,105 | 3,237 |
 | DHKEM-secp384k1+Kaiburr-1792 | no | 2,768 | 3,120 | 3,252 |
 | DHKEM-secp384k1+Kaiburr-4608 | no | 6,992 | 7,344 | 7,476 |
@@ -443,6 +459,8 @@ fit in a 65,535-byte Lightning message beside the other 84 bytes of
 | DHKEM-secp256k1+ML-KEM-768 | 5,045 | 7,551 | 10,057 | 12,563 | 18,828 | 25,093 | 52 |
 | DHKEM-secp384k1+ML-KEM-768 | 5,105 | 7,641 | 10,177 | 12,713 | 19,053 | 25,393 | 51 |
 | DHKEM-secp384k1+ML-KEM-1024 | 7,025 | 10,521 | 14,017 | 17,513 | 26,253 | 34,993 | 37 |
+| DHKEM-P521+ML-KEM-768 | 5,181 | 7,755 | 10,329 | 12,903 | 19,338 | 25,773 | 50 |
+| DHKEM-P521+ML-KEM-1024 | 7,101 | 10,635 | 14,169 | 17,703 | 26,538 | 35,373 | 37 |
 | DHKEM-secp256k1+Kaiburr-1792 | 12,981 | 19,455 | 25,929 | 32,403 | 48,588 | 64,773 | 20 |
 | DHKEM-secp384k1+Kaiburr-1792 | 13,041 | 19,545 | 26,049 | 32,553 | 48,813 | 65,073 | 20 |
 | DHKEM-secp384k1+Kaiburr-4608 | 29,937 | 44,889 | 59,841 | - | - | - | 8 |
@@ -453,7 +471,7 @@ The ML-KEM rows reproduce the figures in [5], which is where the 132-byte
 budget comes from. The total is `max_hops * (C + 132) + 33`.
 
 A classical half is nearly free. Adding secp384k1 to ML-KEM-768 costs 48
-bytes on a 1,220-byte hop, under 4%.
+bytes on a 1,220-byte hop, under 4%, and P-521 costs 67, under 6%.
 
 The message limit, not the KEM, is the binding constraint for the
 high-margin schemes. Kaiburr-1792, with roughly 2.6 times the Core-SVP bits
@@ -510,14 +528,18 @@ should be reviewed with that in mind.
 **Harvest now, decrypt later.** A hybrid suite protects against a future
 quantum attacker through its lattice half and against a break of the
 lattice half through its classical half. A larger curve does not change the
-first of these: Shor's algorithm breaks secp384k1 as it breaks secp256k1,
-at a higher but still polynomial qubit and gate cost.
+first of these: Shor's algorithm breaks secp384k1 and P-521 as it breaks
+secp256k1, at a higher but still polynomial qubit and gate cost.
 
-**Side channels.** Neither reference DHKEM is constant time. The secp384k1
-one uses variable-time scalar multiplication with the hop's long-term key,
-and the secp256k1 one calls a library ECDH routine that makes no
-constant-time claim. A deployment needs constant-time implementations of
-both.
+**Side channels.** Two of the three reference DHKEMs are not constant
+time. The secp384k1 one uses variable-time scalar multiplication with the
+hop's long-term key, and the secp256k1 one calls a library ECDH routine that
+makes no constant-time claim. A deployment needs constant-time
+implementations of both. The P-521 one does every scalar operation through
+Go's `crypto/ecdh`, whose backend package states that its operations are
+constant time; nothing in this repository has measured that. Decompressing
+a point passes it through `math/big`, which makes no such claim, but the
+points it handles are public.
 
 ## Not yet specified
 
@@ -590,3 +612,7 @@ hop's key yields the recorded payload, secret and next packet.
    Format", IEEE S&P 2009.
 8. BOLT #4, "Onion Routing Protocol".
    <https://github.com/lightning/bolts/blob/master/04-onion-routing.md>
+9. "Design for a Bitcoin cryptography upgrade", Delving Bitcoin, 2026.
+   <https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338>
+10. D. Fu, J. Solinas, "Elliptic Curve Groups modulo a Prime (ECP Groups)
+    for IKE and IKEv2", RFC 5903, 2010, section 8.3.

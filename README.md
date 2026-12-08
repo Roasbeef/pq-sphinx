@@ -5,9 +5,9 @@ blinding swapped out for one KEM ciphertext per hop, so that onion routing
 survives a quantum attacker.
 
 This is a research implementation. The wire format is a draft, no suite has
-been assigned, nothing about its security is proven, and neither
-Diffie-Hellman code path is constant time. Don't route real payments with
-it.
+been assigned, nothing about its security is proven, and the secp256k1 and secp384k1
+Diffie-Hellman code paths are not constant time. Don't route real payments
+with it.
 
 ## Why
 
@@ -55,12 +55,16 @@ two sizes. Implemented today:
 | DHKEM-secp256k1+ML-KEM-768 | 1,217 | 1,121 | 1,253 |
 | DHKEM-secp384k1+ML-KEM-768 | 1,232 | 1,136 | 1,268 |
 | DHKEM-secp384k1+ML-KEM-1024 | 1,616 | 1,616 | 1,748 |
+| DHKEM-P521+ML-KEM-768 | 1,251 | 1,155 | 1,287 |
+| DHKEM-P521+ML-KEM-1024 | 1,635 | 1,635 | 1,767 |
 
 The hybrids pair a classical Diffie-Hellman KEM with a lattice KEM through
 a split-key PRF combiner, so the result holds as long as either half does.
 The classical half is nearly free: adding
 [secp384k1](https://github.com/Roasbeef/secp384k1) to ML-KEM-768 costs 48
-bytes on a 1,220 byte hop.
+bytes on a 1,220 byte hop, and NIST P-521 costs 67. P-521 is there because
+a [proposal for a Bitcoin cryptography upgrade](https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338)
+picks it as its curve ([ADR-007](docs/adr/007-p521-dhkem.md)).
 
 ## Trading hops for margin
 
@@ -132,7 +136,9 @@ What that doesn't give you:
   indistinguishability hold as equivalences in that kind of model on routes
   of two and three hops. None of this says the scheme is secure.
 - No independent implementation has consumed `testdata/vectors.json`.
-- No constant-time Diffie-Hellman, and secrets aren't zeroized.
+- The secp256k1 and secp384k1 Diffie-Hellman paths are not constant time;
+  the P-521 one uses the standard library's `crypto/ecdh`, whose backend
+  states that it is, which is not measured here. Secrets aren't zeroized.
 - No route blinding, onion messages, trampoline, or attributable failures.
 - secp384k1 is experimental and has had no outside review.
 
