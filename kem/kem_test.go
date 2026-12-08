@@ -31,9 +31,12 @@ func TestWireSizes(t *testing.T) {
 		"Kaiburr-6144":                {9248, 9600},
 		"DHKEM-secp256k1":             {33, 33},
 		"DHKEM-secp384k1":             {48, 48},
+		"DHKEM-P521":                  {67, 67},
 		"DHKEM-secp256k1+ML-KEM-768":  {1217, 1121},
 		"DHKEM-secp384k1+ML-KEM-768":  {1232, 1136},
 		"DHKEM-secp384k1+ML-KEM-1024": {1616, 1616},
+		"DHKEM-P521+ML-KEM-768":       {1251, 1155},
+		"DHKEM-P521+ML-KEM-1024":      {1635, 1635},
 	}
 
 	require.Len(t, All(), len(sizes))
@@ -188,22 +191,24 @@ func TestRejectsBadInput(t *testing.T) {
 func TestDHKEMRejectsInvalidPoints(t *testing.T) {
 	t.Parallel()
 
-	for _, s := range []Scheme{DHKEMSecp256k1, DHKEMSecp384k1} {
+	for _, s := range []Scheme{DHKEMSecp256k1, DHKEMSecp384k1, DHKEMP521} {
 		sk, err := GenerateKey(s, seeded("invalid/"+s.Name()))
 		require.NoError(t, err)
 
-		// An all-zero encoding is not a point on either curve: zero is
-		// not a valid compressed-point prefix, and x = 0 has no square
-		// root for y^2 = 7 in either field.
+		// An all-zero encoding is not a point on any of the curves:
+		// zero is not a valid compressed-point prefix, and x = 0 has
+		// no square root for y^2 = 7 in either secp256k1 or
+		// secp384k1's field.
 		zero := make([]byte, s.PublicKeySize())
 		_, err = s.ParsePublicKey(zero)
 		require.ErrorIs(t, err, ErrPublicKey, s.Name())
 		_, err = s.Decapsulate(sk, zero)
 		require.ErrorIs(t, err, ErrCiphertext, s.Name())
 
-		// A secp256k1 point in a longer encoding than the 33-byte
-		// compressed form is refused, even though the curve library
-		// would parse it.
+		// A point in a longer encoding than the compressed or x-only
+		// form is refused. The secp256k1 library would parse a
+		// 65-byte key, so for that curve this checks dhkem's length
+		// test.
 		_, err = s.ParsePublicKey(append(
 			bytes.Clone(sk.Public().Bytes()), make([]byte, 32)...,
 		))
