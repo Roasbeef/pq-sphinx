@@ -23,3 +23,5 @@ what follows from it, and what was considered and not done.
   only; not specified or implemented.
 - [006](006-ml-kem-on-the-lattice-code.md): the three ML-KEM sets run on
   the repository's own lattice code, with circl kept as a test reference.
+- [007](007-p521-dhkem.md): NIST P-521 joins secp256k1 and secp384k1 as a
+  classical half for hybrids, on the standard library's `crypto/ecdh`.

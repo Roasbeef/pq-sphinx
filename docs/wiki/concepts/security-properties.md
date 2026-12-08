@@ -1,7 +1,7 @@
 ---
 title: Security properties
 type: concept
-updated: 2026-12-05
+updated: 2026-12-07
 sources: [docs/formal/lean/README.md, docs/formal/proverif/README.md, packet.go, process.go, failure.go, kem/kem.go, kem/hybrid.go, kem/dhkem.go, packet_test.go, failure_test.go, kem/kem_test.go, docs/raw/2026-12-05-eprint-papers.md, docs/raw/2026-12-05-owner-direction.md]
 ---
 
@@ -60,7 +60,7 @@ about unlinkability, which is a later step of the plan.
 
 ## Notes on each
 
-**Correctness.** `TestEndToEnd` covers all eleven schemes at 1, 2, 5 hops and
+**Correctness.** `TestEndToEnd` covers all fourteen schemes at 1, 2, 5 hops and
 at the largest length that fits, 20 for most schemes and 8 and 6 for Kaiburr-4608 and Kaiburr-6144. `TestRandomRoutes` is a property test over random hop counts and
 payload lengths. `TestVectors` pins the bytes. The Lean model proves the
 round trip for every route that fits, any keystream and any HMAC, assuming
@@ -148,10 +148,12 @@ has not been reviewed.
 ## Known gaps
 
 No constant-time analysis has been done, and that includes the lattice code
-in `kem/lattice.go` that the Kaiburr sets use. Neither Diffie-Hellman KEM is
-constant time: the secp384k1 scalar multiplication is documented as variable
-time, and the secp256k1 one calls a library ECDH routine that makes no
-constant-time claim. See [DHKEM](../schemes/dhkem.md).
+in `kem/lattice.go` that the Kaiburr sets use. The secp256k1 and secp384k1
+Diffie-Hellman KEMs are not constant time: the secp384k1 scalar
+multiplication is documented as variable time, and the secp256k1 one calls a
+library ECDH routine that makes no constant-time claim. The P-521 one runs on
+the standard library's `crypto/ecdh`, whose backend states that it is
+constant time; that is a claim read in the source, not measured. See [DHKEM](../schemes/dhkem.md).
 
 The format's behavior when one KEM key is shared with the BOLT 8 handshake,
 as the Delving post assumes, has not been analyzed.

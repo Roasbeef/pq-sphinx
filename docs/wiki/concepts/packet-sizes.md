@@ -1,7 +1,7 @@
 ---
 title: Packet sizes
 type: concept
-updated: 2026-12-05
+updated: 2026-12-07
 sources: [cmd/onionsize/main.go, params.go, kem/sizes.go, kem/kaiburr.go, docs/raw/2026-12-05-delving-pq-lightning-bolt4-section.md, docs/raw/2026-12-05-eprint-papers.md]
 ---
 
@@ -23,7 +23,7 @@ in `params.go`.
 ## The tables
 
 Everything between the two rules below is the output of
-`go run ./cmd/onionsize`, run on 2026-12-05 and pasted unedited. Rerun the
+`go run ./cmd/onionsize`, run on 2026-12-07 and pasted unedited. Rerun the
 command to check it. The tool computes every number from the functions in
 `params.go` and the sizes the `kem` package reports.
 
@@ -42,6 +42,8 @@ Per-hop frame budget: 132 bytes (length, payload, HMAC), plus one ciphertext.
 | DHKEM-secp256k1+ML-KEM-768 | yes | 1,217 | 1,121 | 1,253 | 19.3x | 9.5x |
 | DHKEM-secp384k1+ML-KEM-768 | yes | 1,232 | 1,136 | 1,268 | 19.5x | 9.6x |
 | DHKEM-secp384k1+ML-KEM-1024 | yes | 1,616 | 1,616 | 1,748 | 26.9x | 13.2x |
+| DHKEM-P521+ML-KEM-768 | yes | 1,251 | 1,155 | 1,287 | 19.8x | 9.8x |
+| DHKEM-P521+ML-KEM-1024 | yes | 1,635 | 1,635 | 1,767 | 27.2x | 13.4x |
 | DHKEM-secp256k1+Kaiburr-1792 | no | 2,753 | 3,105 | 3,237 | 49.8x | 24.5x |
 | DHKEM-secp384k1+Kaiburr-1792 | no | 2,768 | 3,120 | 3,252 | 50.0x | 24.6x |
 | DHKEM-secp384k1+Kaiburr-4608 | no | 6,992 | 7,344 | 7,476 | 115.0x | 56.6x |
@@ -60,6 +62,8 @@ Onion packet size in bytes by maximum hop count. A dash means the packet exceeds
 | DHKEM-secp256k1+ML-KEM-768 | 5,045 | 7,551 | 10,057 | 12,563 | 18,828 | 25,093 | 52 |
 | DHKEM-secp384k1+ML-KEM-768 | 5,105 | 7,641 | 10,177 | 12,713 | 19,053 | 25,393 | 51 |
 | DHKEM-secp384k1+ML-KEM-1024 | 7,025 | 10,521 | 14,017 | 17,513 | 26,253 | 34,993 | 37 |
+| DHKEM-P521+ML-KEM-768 | 5,181 | 7,755 | 10,329 | 12,903 | 19,338 | 25,773 | 50 |
+| DHKEM-P521+ML-KEM-1024 | 7,101 | 10,635 | 14,169 | 17,703 | 26,538 | 35,373 | 37 |
 | DHKEM-secp256k1+Kaiburr-1792 | 12,981 | 19,455 | 25,929 | 32,403 | 48,588 | 64,773 | 20 |
 | DHKEM-secp384k1+Kaiburr-1792 | 13,041 | 19,545 | 26,049 | 32,553 | 48,813 | 65,073 | 20 |
 | DHKEM-secp384k1+Kaiburr-4608 | 29,937 | 44,889 | 59,841 | - | - | - | 8 |
@@ -103,8 +107,8 @@ The three ML-KEM rows reproduce the Delving post's table cell for cell.
 `TestPacketSizesMatchPost` asserts the same eighteen numbers.
 
 A hybrid costs little on top of its lattice half. Pairing ML-KEM-768 with
-secp256k1 adds 33 bytes per hop, and with secp384k1 adds 48. At 20 hops that
-is 660 or 960 bytes on a 24,433-byte onion.
+secp256k1 adds 33 bytes per hop, with secp384k1 adds 48, and with P-521 adds
+67. At 20 hops that is 660, 960 or 1,340 bytes on a 24,433-byte onion.
 
 Kaiburr-1792 fits a 20-hop route in one Lightning message. Alone the onion is
 64,113 bytes. As a hybrid with secp384k1 it is 65,073 bytes, which with the

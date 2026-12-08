@@ -87,9 +87,12 @@ is a statement about the model's check only.
 
 ## The check against the test vectors
 
-`PqSphinxVectors/Check.lean` runs the model on all three routes in
+`PqSphinxVectors/Check.lean` runs the model on every route in
 `testdata/vectors.json`, with the real ChaCha20 keystreams and the BigSize
-codec, and fails the build if any `#guard` fails. It checks that the wrap
+codec, and fails the build if any `#guard` fails. The fourth route, a
+DHKEM-P521+ML-KEM-768 hybrid, was added on 2026-12-07 and `Data.lean`
+regenerated with `make lean-vectors`; `make lean` was run after that and
+passed on all four routes. It checks that the wrap
 reproduces every hop's packet, that the filler equals the tail of the final
 hop's routing info, that peeling each recorded packet gives the recorded
 payload and the next recorded packet, and that delivering the first packet

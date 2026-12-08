@@ -408,3 +408,27 @@ the rule that raw sources are never edited. A scratch directory path in the
 diff header of `docs/raw/2026-12-05-simd-experiment.md` was shortened. The
 earlier text of both files remains in the git history.
 Pages: sources/llm-wiki-gist, index, next, README.
+
+## [2026-12-07] change | NIST P-521 DHKEM and two P-521 hybrids
+
+A proposal for a Bitcoin base-layer cryptography upgrade, posted to Delving
+Bitcoin on 2026-12-07, picks P-521 as its curve, so the hybrids gain P-521
+as a classical half (ADR-007). New: `kem.DHKEMP521` (`DHKEM-P521`),
+`kem.P521MLKEM768` (`DHKEM-P521+ML-KEM-768`) and `kem.P521MLKEM1024`
+(`DHKEM-P521+ML-KEM-1024`), all in `kem.All()`. The group runs on the
+standard library's `crypto/ecdh` and `crypto/elliptic`, with 67-byte
+compressed SEC 1 points and a 66-byte seed whose seven high bits are
+cleared. No module dependency was added. `make sizes`: 1,251-byte public
+key, 1,155-byte ciphertext and 1,287 bytes per hop for the ML-KEM-768
+hybrid, and 1,635, 1,635 and 1,767 for the ML-KEM-1024 one. New tests in
+`kem/p521_test.go` include RFC 5903's 521-bit vector; each rejecting check
+was deleted by hand and a test failed. `testdata/vectors.json` gained a
+fourth route; the first three are byte for byte unchanged. The Lean vector
+data was regenerated with `make lean-vectors` and its count guard set to
+four. `make check` passed, and `make lean` was run afterwards and passed on
+all four routes.
+Pages: spec, README, architecture, adr/007, adr/README, formal/lean/README,
+schemes/dhkem, schemes/hybrids, concepts/packet-sizes,
+concepts/kem-interface, concepts/security-properties, implementation/testing,
+implementation/test-vectors, implementation/code-map,
+implementation/benchmarks, overview, open-questions, index, next.

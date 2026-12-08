@@ -1,7 +1,7 @@
 ---
 title: Open questions
 type: questions
-updated: 2026-12-05
+updated: 2026-12-07
 sources: [docs/raw/2026-12-05-delving-pq-lightning-bolt4-section.md, docs/raw/2026-12-05-owner-direction.md, docs/raw/2026-12-05-eprint-papers.md, params.go, kem/sizes.go, kem/lattice.go, docs/raw/2026-12-05-kaiburr-reference-code.md]
 ---
 
@@ -111,9 +111,11 @@ lightning-onion's log does. See
 [replay protection](concepts/replay-protection.md).
 
 **Constant-time behavior.** Nothing here has been measured for timing leaks.
-Neither Diffie-Hellman KEM is constant time. The secp384k1 variable-base
-multiplication is documented as variable time, and the secp256k1 scheme
-calls a library ECDH routine that makes no constant-time claim (see
+The secp256k1 and secp384k1 Diffie-Hellman KEMs are not constant time. The
+secp384k1 variable-base multiplication is documented as variable time, and
+the secp256k1 scheme calls a library ECDH routine that makes no
+constant-time claim. The P-521 scheme uses the standard library's
+`crypto/ecdh`, whose backend claims constant time, unmeasured here (see
 [DHKEM](schemes/dhkem.md)).
 
 **The rest of BOLT 4's failure handling.** `DecryptError` strips one layer

@@ -1,35 +1,36 @@
 ---
 title: Diffie-Hellman KEMs
 type: scheme
-updated: 2026-12-05
-sources: [kem/dhkem.go, kem/kem_test.go, go.mod]
+updated: 2026-12-07
+sources: [kem/dhkem.go, kem/kem_test.go, kem/p521_test.go, go.mod, docs/adr/007-p521-dhkem.md]
 ---
 
 # Diffie-Hellman KEMs
 
-Two schemes wrap an elliptic-curve Diffie-Hellman exchange as a KEM:
-`DHKEMSecp256k1` and `DHKEMSecp384k1`. Neither is post-quantum. They exist to
+Three schemes wrap an elliptic-curve Diffie-Hellman exchange as a KEM:
+`DHKEMSecp256k1`, `DHKEMSecp384k1` and `DHKEMP521`. None is post-quantum. They exist to
 be the classical half of a [hybrid](hybrids.md), so that a hybrid stays
 secure against a classical attacker if its lattice half breaks.
 
 The construction, hashed ElGamal, is described on the
-[hybrid KEMs](../concepts/hybrid-kems.md) page. This page covers the two
+[hybrid KEMs](../concepts/hybrid-kems.md) page. This page covers the three
 groups.
 
-## The two groups
+## The three groups
 
-| | DHKEM-secp256k1 | DHKEM-secp384k1 |
-|---|---|---|
-| Curve | secp256k1 | [secp384k1](../sources/secp384k1-repo.md) |
-| Library | `decred/dcrd/dcrec/secp256k1/v4` v4.4.1 | `roasbeef/secp384k1` at commit `9c16770` |
-| Point encoding | 33 bytes, compressed | 48 bytes, x-only |
-| Public key and ciphertext | 33 bytes | 48 bytes |
-| Key seed and encapsulation seed | 32 bytes | 48 bytes |
+| | DHKEM-secp256k1 | DHKEM-secp384k1 | DHKEM-P521 |
+|---|---|---|---|
+| Curve | secp256k1 | [secp384k1](../sources/secp384k1-repo.md) | NIST P-521 (secp521r1) |
+| Library | `decred/dcrd/dcrec/secp256k1/v4` v4.4.1 | `roasbeef/secp384k1` at commit `9c16770` | Go standard library, `crypto/ecdh` and `crypto/elliptic` |
+| Point encoding | 33 bytes, compressed | 48 bytes, x-only | 67 bytes, compressed |
+| Public key and ciphertext | 33 bytes | 48 bytes | 67 bytes |
+| Key seed and encapsulation seed | 32 bytes | 48 bytes | 66 bytes |
+| Constant-time claim | none | none, documented variable time | stated by the stdlib backend, not measured |
 
 Public key and ciphertext sizes are pinned by `TestWireSizes`. Seed sizes are
 read from the code. Library versions are from `go.mod`.
 
-Both groups sit behind `dhGroup`, a five-method interface private to the
+All three groups sit behind `dhGroup`, a five-method interface private to the
 package: a name, two sizes, `basePoint` to get a public point from a scalar,
 and `dh` to multiply a point by a scalar and return the x-coordinate.
 
@@ -39,9 +40,17 @@ A seed is used directly as a big-endian private scalar. Zero and any value
 not below the group order are rejected with `ErrSeed`, the error for a seed
 of the wrong length or one that encodes a value the scheme cannot use. For a
 uniform seed
-the code comment puts that probability below `2^-127` on both curves, so
+the code comment puts that probability below `2^-127` on every curve, so
 `GenerateKey` treats it as an error and does not retry.
 `TestDHKEMRejectsInvalidPoints` checks the all-zero and all-ones seeds.
+
+P-521 is the exception to using the seed directly. Its order is just below
+`2^521`, so a 66-byte seed has seven bits more than a scalar needs, and
+about 127 of every 128 uniform seeds would be out of range. `p521Group`
+clears those seven high bits first. After the mask the code comment puts
+the rejection probability below `2^-260`. `TestP521ScalarMask` checks that
+a seed with the high bits set gives the same key and ciphertext as the
+masked seed, and that the group order itself is still rejected.
 
 ## Point validation
 
@@ -52,9 +61,9 @@ so only the scheme's own encoding is accepted: `TestDHKEMRejectsInvalidPoints`
 appends 32 bytes to a valid key and requires `ErrPublicKey`, which for
 secp256k1 is a 65-byte input, the length of an uncompressed point.
 `Decapsulate` returns `ErrCiphertext` for a bad point. The test uses the all-zero encoding, which
-is invalid on both curves: zero is not a compressed-point prefix, and x = 0
+is invalid on secp256k1 and secp384k1: zero is not a compressed-point prefix, and x = 0
 would need a square root of 7, which neither field has according to the test
-comment.
+comment. For P-521 the zero prefix alone rejects it.
 
 ## The x-only encoding on secp384k1
 
@@ -70,9 +79,33 @@ a ciphertext leaves the Diffie-Hellman x-coordinate unchanged but changes the
 ciphertext, and the KDF hashes the ciphertext, so the secret differs.
 `TestCiphertextBinding` covers that byte.
 
+## P-521 points
+
+P-521 points use the 67-byte compressed SEC 1 form: `0x02` or `0x03` for the
+parity of y, then the 66-byte x-coordinate. `crypto/ecdh` reads only the
+133-byte uncompressed form, so `p521Group` decompresses a point with
+`elliptic.UnmarshalCompressed` and re-encodes it before handing it to
+`crypto/ecdh`. The x-only form secp384k1 uses would be a byte shorter, but
+neither stdlib package parses it; [ADR-007](../../adr/007-p521-dhkem.md)
+records the choice.
+
+`TestP521RejectsInvalidPoints` checks four rejections, each as a public key
+and as a ciphertext: the uncompressed prefix `0x04`, a zero prefix, an
+x-coordinate equal to the field prime, and an x-coordinate with no point on
+the curve (the test finds the smallest such x). It also checks that the
+133-byte uncompressed key `crypto/ecdh` would accept is refused.
+
+Because the Diffie-Hellman value is an x-coordinate, a wrong parity bit in
+an encoded public key would survive every round trip. `TestP521CompressedEncoding`
+compares 32 derived keys with the standard library's own compressor and
+requires both parities to occur. `TestP521KnownAnswer` reproduces the
+521-bit test vector of RFC 5903, section 8.3: both public keys and the
+shared x-coordinate. That checks the group; the KDF on top has no outside
+vector, as for the other two curves.
+
 ## Warnings
 
-Neither scheme is constant time.
+The secp256k1 and secp384k1 schemes are not constant time.
 
 secp384k1 is experimental. The source comment on `DHKEMSecp384k1` says the
 curve implementation "has had no outside review, and its variable-base scalar
@@ -89,11 +122,25 @@ This is the specification's statement under side channels. The library's
 documentation was not reread for this page, and nothing here has been
 measured.
 
-Neither scheme should be used alone. `kem.All()` lists them so they are
+The P-521 scheme does every operation on a scalar through `crypto/ecdh`.
+The package comment of its backend, `crypto/internal/fips140/nistec`, says
+its APIs are constant time. That was read in the Go 1.27.3 source and not
+measured. Decompression goes through `math/big`, which makes no such claim,
+but it only handles public points.
+
+No DHKEM should be used alone. `kem.All()` lists them so they are
 tested and so the size tooling can read their sizes.
 
 The hashed ElGamal adapter has no security proof in this repo or in its
 source paper. See [security properties](../concepts/security-properties.md).
+
+## Why P-521
+
+A proposal for a Bitcoin base-layer cryptography upgrade, posted on
+2026-12-07 to Delving Bitcoin, picks P-521 as its elliptic curve. If the
+base layer moves to it, Lightning hybrids should be able to pair with the
+same curve. The reasoning and the post are in
+[ADR-007](../../adr/007-p521-dhkem.md).
 
 ## Why secp384k1
 

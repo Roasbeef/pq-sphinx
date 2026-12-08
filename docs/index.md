@@ -29,8 +29,8 @@ pages are in [AGENTS.md](../AGENTS.md), and the history of changes is in
 
 - [ML-KEM](wiki/schemes/ml-kem.md): the three FIPS 203 sets, run on the repository's lattice code and checked against circl and the standard library.
 - [Kaiburr](wiki/schemes/kaiburr.md): ML-KEM at module rank 7, 18 and 24. Implemented in Go and checked against the authors' reference code and standard ML-KEM.
-- [Diffie-Hellman KEMs](wiki/schemes/dhkem.md): hashed ElGamal over secp256k1 and the experimental secp384k1.
-- [The hybrid schemes](wiki/schemes/hybrids.md): the three implemented pairings and the Kaiburr pairings, which are only sized.
+- [Diffie-Hellman KEMs](wiki/schemes/dhkem.md): hashed ElGamal over secp256k1, the experimental secp384k1, and NIST P-521.
+- [The hybrid schemes](wiki/schemes/hybrids.md): the five implemented pairings and the Kaiburr pairings, which are only sized.
 
 ## Implementation
 

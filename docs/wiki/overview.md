@@ -1,7 +1,7 @@
 ---
 title: Overview
 type: overview
-updated: 2026-12-05
+updated: 2026-12-07
 sources: [docs/raw/2026-12-05-delving-pq-lightning-bolt4-section.md, docs/raw/2026-12-05-eprint-papers.md, docs/raw/2026-12-05-owner-direction.md, packet.go, process.go, kem/kem.go, docs/formal/lean/README.md, docs/formal/proverif/README.md]
 ---
 
@@ -26,7 +26,8 @@ their sources.
 
 As of 2026-12-05 the packet code works end to end: construction, per-hop
 processing, replay tagging and the failure-message return path, all under
-any of eleven KEMs. The tests pass, including a comparison against the
+any of eleven KEMs. On 2026-12-07 three more were added, a DHKEM over NIST
+P-521 and its two hybrids, for fourteen. The tests pass, including a comparison against the
 standard library's ML-KEM, a set of committed
 [test vectors](implementation/test-vectors.md), and BOLT 4's own failure
 test vector, which the failure path reproduces byte for byte. Three

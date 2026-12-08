@@ -1,7 +1,7 @@
 ---
 title: The KEM interface
 type: concept
-updated: 2026-12-05
+updated: 2026-12-07
 sources: [kem/kem.go, kem/mlkem.go, kem/dhkem.go, kem/hybrid.go, kem/lattice.go, kem/kaiburr.go, kem/sizes.go, params.go, packet.go, process.go, docs/raw/2026-12-05-owner-direction.md]
 ---
 
@@ -54,16 +54,16 @@ keys, but not to the onion.
 
 ## What is behind it today
 
-Eleven schemes implement the interface, listed by `kem.All()` in this order:
+Fourteen schemes implement the interface, listed by `kem.All()` in this order:
 
 | Scheme | File | Backing |
 |---|---|---|
 | [ML-KEM-512, -768, -1024](../schemes/ml-kem.md) | `kem/mlkem.go` | `latticeScheme`, with the FIPS 203 parameters for each set |
 | [Kaiburr-1792, -4608, -6144](../schemes/kaiburr.md) | `kem/kaiburr.go`, `kem/lattice.go` | `latticeScheme`, a rank-generic ML-KEM with pluggable noise samplers and compression widths. The three ML-KEM sets in `kem/mlkem.go` are built on it as well |
-| [DHKEM-secp256k1, DHKEM-secp384k1](../schemes/dhkem.md) | `kem/dhkem.go` | `dhkem`, generic over a small `dhGroup` interface |
-| [Three hybrids](../schemes/hybrids.md) | `kem/hybrid.go` | `hybrid`, which combines any two `Scheme` values |
+| [DHKEM-secp256k1, DHKEM-secp384k1, DHKEM-P521](../schemes/dhkem.md) | `kem/dhkem.go` | `dhkem`, generic over a small `dhGroup` interface |
+| [Five hybrids](../schemes/hybrids.md) | `kem/hybrid.go` | `hybrid`, which combines any two `Scheme` values |
 
-`TestEndToEnd` in the root package runs the packet code under all eleven, at
+`TestEndToEnd` in the root package runs the packet code under all fourteen, at
 four route lengths each, which is the evidence that the seam holds: schemes
 with 33-byte and 1,616-byte ciphertexts, with explicit and implicit rejection,
 go through the same code.
