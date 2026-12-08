@@ -17,6 +17,12 @@ var (
 
 	// Secp384k1MLKEM1024 pairs secp384k1 with ML-KEM-1024.
 	Secp384k1MLKEM1024 = NewHybrid(DHKEMSecp384k1, MLKEM1024)
+
+	// P521MLKEM768 pairs NIST P-521 with ML-KEM-768.
+	P521MLKEM768 = NewHybrid(DHKEMP521, MLKEM768)
+
+	// P521MLKEM1024 pairs NIST P-521 with ML-KEM-1024.
+	P521MLKEM1024 = NewHybrid(DHKEMP521, MLKEM1024)
 )
 
 // hybrid combines two KEMs into one. Public keys, ciphertexts and seeds are

@@ -95,6 +95,14 @@ var vectorSpecs = []struct {
 		maxHops:  2,
 		payloads: payloadsOf(2, 99),
 	},
+	{
+		name:    "P-521 hybrid, two of three hops",
+		scheme:  kem.P521MLKEM768,
+		maxHops: 3,
+		payloads: [][]byte{
+			[]byte("first hop"), []byte("final hop payload"),
+		},
+	},
 }
 
 // buildVector runs one spec through the implementation.

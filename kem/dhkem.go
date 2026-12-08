@@ -1,13 +1,15 @@
 package kem
 
 import (
+	"crypto/ecdh"
+	"crypto/elliptic"
 	"crypto/sha256"
 
 	"github.com/decred/dcrd/dcrec/secp256k1/v4"
 	"github.com/roasbeef/secp384k1"
 )
 
-// The classical halves of the hybrid schemes. Neither is post-quantum on its
+// The classical halves of the hybrid schemes. None is post-quantum on its
 // own. They exist so that a hybrid stays secure against a classical attacker
 // even if the lattice half is broken.
 var (
@@ -20,6 +22,13 @@ var (
 	// has had no outside review, and its variable-base scalar
 	// multiplication is not constant time.
 	DHKEMSecp384k1 Scheme = &dhkem{group: secp384k1Group{}}
+
+	// DHKEMP521 is hashed ElGamal over NIST P-521 (secp521r1). Every
+	// operation on a scalar goes through the standard library's
+	// crypto/ecdh, whose backend states that it is constant time, so
+	// unlike the two curves above this one makes a constant-time claim
+	// for the hop's long-term key. Nothing here measures it.
+	DHKEMP521 Scheme = &dhkem{group: p521Group{}}
 )
 
 // dhGroup is the Diffie-Hellman group a dhkem runs over. Scalars and points
@@ -100,8 +109,9 @@ func (d *dhkem) EncapSeedSize() int {
 
 // DeriveKeyPair interprets seed as a big-endian private scalar. A seed that
 // is zero or not below the group order is rejected. For a uniform seed that
-// happens with probability below 2^-127 on both curves, so callers treat it
-// as an error and do not retry.
+// happens with probability below 2^-127 on every curve here, so callers
+// treat it as an error and do not retry. P-521 clears the seven high bits of
+// its 66-byte seed first, which is what keeps it under that bound.
 func (d *dhkem) DeriveKeyPair(seed []byte) (PrivateKey, error) {
 	if len(seed) != d.group.scalarSize() {
 		return nil, ErrSeed
@@ -306,4 +316,102 @@ func (g secp384k1Group) dh(scalar, point []byte) ([]byte, bool) {
 	out := aff.X.Bytes()
 
 	return out[:], true
+}
+
+// p521Group is NIST P-521 with 67-byte SEC 1 compressed points, the same
+// encoding secp256k1Group uses. The standard library's crypto/ecdh accepts
+// only the 133-byte uncompressed form, so a point is decompressed with
+// crypto/elliptic and re-encoded before it reaches crypto/ecdh. An x-only
+// encoding, as secp384k1Group uses, would save one byte, but crypto/ecdh has
+// no x-only parser and the compressed form is the standard encoding other
+// P-521 software reads.
+//
+// Decompression passes the point through math/big, which makes no
+// constant-time claim, but it only ever handles public points. Every
+// operation on a private scalar is a crypto/ecdh call.
+type p521Group struct{}
+
+// p521FieldSize is the length of an encoded P-521 field element or scalar.
+const p521FieldSize = 66
+
+func (p521Group) name() string    { return "P521" }
+func (p521Group) scalarSize() int { return p521FieldSize }
+func (p521Group) pointSize() int  { return 1 + p521FieldSize }
+
+// scalar decodes a private scalar. The group order is just below 2^521, so
+// the seven high bits of the 66-byte encoding are cleared first; without
+// that, most uniform seeds would be out of range. What is left is rejected
+// if it is zero or not below n, which for a uniform seed happens with
+// probability below 2^-260. Callers check the length of b.
+func (p521Group) scalar(b []byte) (*ecdh.PrivateKey, bool) {
+	masked := append([]byte(nil), b...)
+	masked[0] &= 0x01
+
+	sk, err := ecdh.P521().NewPrivateKey(masked)
+	if err != nil {
+		return nil, false
+	}
+
+	return sk, true
+}
+
+func (g p521Group) basePoint(scalar []byte) ([]byte, bool) {
+	sk, ok := g.scalar(scalar)
+	if !ok {
+		return nil, false
+	}
+
+	// The uncompressed encoding is 0x04, then x, then y. The compressed
+	// encoding is 0x02 or 0x03 by the parity of y, then x.
+	raw := sk.PublicKey().Bytes()
+	out := make([]byte, g.pointSize())
+	out[0] = 0x02 | raw[len(raw)-1]&1
+	copy(out[1:], raw[1:1+p521FieldSize])
+
+	return out, true
+}
+
+// publicKey decodes a compressed point. elliptic.UnmarshalCompressed rejects
+// any length but 67 bytes, a prefix other than 0x02 or 0x03, an
+// x-coordinate not below p, and an x for which no y is on the curve.
+func (g p521Group) publicKey(point []byte) (*ecdh.PublicKey, bool) {
+	x, y := elliptic.UnmarshalCompressed(elliptic.P521(), point)
+	if x == nil {
+		return nil, false
+	}
+
+	raw := make([]byte, 1+2*p521FieldSize)
+	raw[0] = 0x04
+	x.FillBytes(raw[1 : 1+p521FieldSize])
+	y.FillBytes(raw[1+p521FieldSize:])
+
+	// The point was checked above, so crypto/ecdh accepts it. Its own
+	// check is kept rather than trusted to agree.
+	pub, err := ecdh.P521().NewPublicKey(raw)
+	if err != nil {
+		return nil, false
+	}
+
+	return pub, true
+}
+
+func (g p521Group) dh(scalar, point []byte) ([]byte, bool) {
+	sk, ok := g.scalar(scalar)
+	if !ok {
+		return nil, false
+	}
+	pub, ok := g.publicKey(point)
+	if !ok {
+		return nil, false
+	}
+
+	// ECDH returns the 66-byte x-coordinate of the shared point. The
+	// group has prime order and the scalar is nonzero, so the result is
+	// never the point at infinity and ECDH does not fail here.
+	shared, err := sk.ECDH(pub)
+	if err != nil {
+		return nil, false
+	}
+
+	return shared, true
 }

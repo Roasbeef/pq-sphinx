@@ -115,7 +115,7 @@ def deliverMatches (v : Route) : Bool :=
     deliver (geom v) (packetOf h0) (v.hops.map hopOf) =
       some (v.hops.map fun h => unhex h.payload)
 
-#guard all.length = 3
+#guard all.length = 4
 #guard all.all wrapMatches
 #guard all.all everyHopMatches
 #guard all.all fillerMatches

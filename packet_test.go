@@ -215,7 +215,7 @@ func TestTamperingIsDetected(t *testing.T) {
 	t.Parallel()
 
 	for _, scheme := range []kem.Scheme{
-		kem.MLKEM768, kem.Secp384k1MLKEM768,
+		kem.MLKEM768, kem.Secp384k1MLKEM768, kem.P521MLKEM768,
 	} {
 		params, err := NewParams(testVersion, scheme, 4)
 		require.NoError(t, err)

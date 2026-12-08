@@ -54,6 +54,8 @@ func rows() []row {
 		{kem.SizesOf(kem.Secp256k1MLKEM768), true},
 		{kem.SizesOf(kem.Secp384k1MLKEM768), true},
 		{kem.SizesOf(kem.Secp384k1MLKEM1024), true},
+		{kem.SizesOf(kem.P521MLKEM768), true},
+		{kem.SizesOf(kem.P521MLKEM1024), true},
 		{k256.Plus(k1792), false},
 		{k384.Plus(k1792), false},
 		{k384.Plus(k4608), false},
