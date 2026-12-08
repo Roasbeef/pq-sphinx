@@ -1,8 +1,9 @@
 # Current handoff
 
 Written 2026-12-05 against `main` at `8772a50`, and brought current on
-2026-12-07 against `main` at `cdd1ecc` with the P-521 work below uncommitted
-in the working tree. `git status` is the check, do not assume. The P-521
+2026-12-07 against `main` at `cdd1ecc`. The P-521 work below was committed
+after that, in `a84b82a` and `4c390a4`. `git status` is the check, do not
+assume. The P-521
 claims were checked on 2026-12-07; the rest were checked on 2026-12-05 and
 not re-baselined. Re-baseline them, do not carry them forward.
 
@@ -331,8 +332,7 @@ that already exist and changes no decision, so it ranks below these.
   uses a library ECDH call with no constant-time claim. The P-521 one uses
   `crypto/ecdh`, whose backend states it is constant time; nothing here has
   measured it.
-- The P-521 schemes have no recorded benchmark, and `make lean` has not
-  been run on the vector data that includes the P-521 route.
+- The P-521 schemes have no recorded benchmark.
 - `DecryptError` strips one layer per hop of the route, not BOLT 4's fixed
   27, so its timing shows the route's length to whoever can time the origin
   node.

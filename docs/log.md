@@ -432,3 +432,12 @@ schemes/dhkem, schemes/hybrids, concepts/packet-sizes,
 concepts/kem-interface, concepts/security-properties, implementation/testing,
 implementation/test-vectors, implementation/code-map,
 implementation/benchmarks, overview, open-questions, index, next.
+
+## [2026-12-07] change | Correct two stale lines in the handoff
+
+`docs/next.md` still said the P-521 work was uncommitted in the working
+tree; it was committed in `a84b82a` and `4c390a4`. It also said `make lean`
+had not been run on the vector data that includes the P-521 route, which
+contradicted its own statement, and the entry above, that `make lean` passed
+on all four routes on 2026-12-07. Both lines are corrected. Nothing was rerun
+for this change.
