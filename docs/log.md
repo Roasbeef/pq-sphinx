@@ -397,3 +397,14 @@ version reproduced the slowdown seen under circl, and VZEROUPPER fixed it,
 which supports the inferred cause. The code and the output are in
 `docs/raw/2026-12-05-simd-experiment.md`.
 Pages: implementation/benchmarks, adr/006, next, index.
+
+## [2026-12-07] change | License, and cleanup before the repository went public
+
+The owner chose the MIT license and asked for the repository to be made
+public. `LICENSE` was added. The verbatim copy of the LLM wiki gist in
+`docs/raw/` was replaced with a pointer to the revision that was read, since
+the text is not this project's to redistribute; this is the one exception to
+the rule that raw sources are never edited. A scratch directory path in the
+diff header of `docs/raw/2026-12-05-simd-experiment.md` was shortened. The
+earlier text of both files remains in the git history.
+Pages: sources/llm-wiki-gist, index, next, README.

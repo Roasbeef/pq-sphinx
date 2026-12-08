@@ -9,8 +9,8 @@ sources: [docs/raw/2026-12-05-llm-wiki-gist.md]
 
 Andrej Karpathy's `llm-wiki.md`, a short "idea file" describing a pattern for
 knowledge bases that a language model builds and maintains. The owner named
-it as the model for this wiki. The verbatim text is in `docs/raw/`, fetched on
-2026-12-05.
+it as the model for this wiki. `docs/raw/` holds a pointer to the revision
+that was read on 2026-12-05.
 
 ## The pattern
 

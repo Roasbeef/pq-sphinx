@@ -66,7 +66,7 @@ Files in `docs/raw/` are never edited once placed.
 - [BOLT 4, route blinding](raw/2026-12-05-bolt4-route-blinding.md): the points taken from the BOLT 4 section, with the commit it was read at. The text is not copied.
 - [Kaiburr reference code](raw/2026-12-05-kaiburr-reference-code.md): an observation of the authors' reference program and the three hashes of its output. No source is copied.
 - [Onion-routing security model papers](raw/2026-12-05-onion-security-model-papers.md): a stand-in. Records which papers were consulted and how much of each was read.
-- [The LLM wiki gist](raw/2026-12-05-llm-wiki-gist.md): the gist's text, verbatim.
+- [The LLM wiki gist](raw/2026-12-05-llm-wiki-gist.md): a pointer to the gist at the revision that was read.
 
 ## Working documents
 

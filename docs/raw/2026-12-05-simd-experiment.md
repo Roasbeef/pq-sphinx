@@ -144,7 +144,7 @@ else):
 
 ```diff
 --- kem/lattice.go	2026-12-05 20:20:09
-+++ /private/tmp/claude-501/s/475449940160/scratchpad/simd/kem/lattice.go	2026-12-05 20:21:18
++++ simd/kem/lattice.go	2026-12-05 20:21:18
 @@ -110,7 +110,7 @@
  }()
  

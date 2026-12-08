@@ -149,6 +149,10 @@ What that doesn't give you:
   sources.
 - [Handoff](docs/next.md): where things stand and what's next.
 
+## License
+
+MIT. See [LICENSE](LICENSE).
+
 ## Layout
 
 ```text

@@ -305,7 +305,7 @@ that already exist and changes no decision, so it ranks below these.
 - Installing proof tools on the development machine is fine. Changing a
   trust or security setting (a Homebrew tap, for instance) is asked about
   first, each time.
-- The GitHub repository stays private until the owner says otherwise.
+- The GitHub repository is public as of 2026-12-07, under the MIT license.
 - This file is kept current as work lands, since the next reader may be a
   different agent with none of this session's context.
 
