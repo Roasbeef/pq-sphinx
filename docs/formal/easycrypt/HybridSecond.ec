@@ -113,6 +113,7 @@ module C2 (M : Mode) (A : INDH.Adv_INDCCA) (O : PRFt.PRF_Oracles) = {
 }.
 
 (* ---------------------------------------------------------------------- *)
+(* The steps that need no hypothesis about either KEM. *)
 section.
 
 declare module A <: INDH.Adv_INDCCA {
@@ -120,38 +121,12 @@ declare module A <: INDH.Adv_INDCCA {
   -B2V, -C2V, -RFt.RF, -PRFF.PRF
 }.
 
-(* The second KEM is perfectly correct. *)
-declare axiom dec2_correct (pk : pk2) (sk : sk2) (s : key) (c : ct2) :
-  (pk, sk) \in kg2 => (s, c) \in enc2 pk => dec2 sk c = Some s.
-
 section Generic.
 
 declare module M <: Mode {
   -A, -KEMH.O_CCA2_Default, -KEM2.O_CCA2_Default,
   -B2V, -C2V, -RFt.RF, -PRFF.PRF
 }.
-
-(* With the real second secret, B2 is the hybrid game exactly. *)
-lemma hop_kem2 &m :
-  Pr[HG(M, A).main() @ &m : res]
-  = Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(M, A)).main(false) @ &m : res].
-proof.
-byequiv => //; proc; inline *.
-swap{1} 1 1; swap{1} 6 -1.
-swap{2} 15 -13; swap{2} 16 -9.
-wp.
-call (_:
-  KEMH.O_CCA2_Default.sk{1} = (B2V.sk1{2}, KEM2.O_CCA2_Default.sk{2}) /\
-  KEMH.O_CCA2_Default.c'{1} = B2V.cs{2} /\
-  B2V.c2s{2} = B2V.cs{2}.`2 /\
-  KEM2.O_CCA2_Default.c'{2} = B2V.c2s{2} /\
-  dec2 KEM2.O_CCA2_Default.sk{2} B2V.c2s{2} = Some B2V.ks{2}).
-+ proc; inline *; auto => />; smt().
-call (_: true).
-wp; rnd{2}; rnd; wp; rnd; wp; rnd; wp; rnd; auto => />.
-move=> [pk sk] r2_in r1 _ [s c] e2_in *.
-exact (dec2_correct pk sk s c).
-qed.
 
 (* With a uniform second secret, B2 is C2 running against the real PRF. *)
 lemma hop_prf2 &m :
@@ -204,6 +179,52 @@ move=> r1 _ e1 _ r2 _ e2 _ r0 _; split => [kR _ | _ rL _]; first by rewrite xorK
 by rewrite xorK2l /=; smt(get_setE).
 qed.
 
+end section.
+
+(* ---------------------------------------------------------------------- *)
+(* The target lemma under perfect correctness of the second KEM. *)
+section.
+
+declare module A <: INDH.Adv_INDCCA {
+  -KEMH.O_CCA2_Default, -KEM2.O_CCA2_Default,
+  -B2V, -C2V, -RFt.RF, -PRFF.PRF
+}.
+
+(* The second KEM is perfectly correct. *)
+declare axiom dec2_correct (pk : pk2) (sk : sk2) (s : key) (c : ct2) :
+  (pk, sk) \in kg2 => (s, c) \in enc2 pk => dec2 sk c = Some s.
+
+section Generic.
+
+declare module M <: Mode {
+  -A, -KEMH.O_CCA2_Default, -KEM2.O_CCA2_Default,
+  -B2V, -C2V, -RFt.RF, -PRFF.PRF
+}.
+
+(* With the real second secret, B2 is the hybrid game exactly. *)
+lemma hop_kem2 &m :
+  Pr[HG(M, A).main() @ &m : res]
+  = Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(M, A)).main(false) @ &m : res].
+proof.
+byequiv => //; proc; inline *.
+swap{1} 1 1; swap{1} 6 -1.
+swap{2} 15 -13; swap{2} 16 -9.
+wp.
+call (_:
+  KEMH.O_CCA2_Default.sk{1} = (B2V.sk1{2}, KEM2.O_CCA2_Default.sk{2}) /\
+  KEMH.O_CCA2_Default.c'{1} = B2V.cs{2} /\
+  B2V.c2s{2} = B2V.cs{2}.`2 /\
+  KEM2.O_CCA2_Default.c'{2} = B2V.c2s{2} /\
+  dec2 KEM2.O_CCA2_Default.sk{2} B2V.c2s{2} = Some B2V.ks{2}).
++ proc; inline *; auto => />; smt().
+call (_: true).
+wp; rnd{2}; rnd; wp; rnd; wp; rnd; wp; rnd; auto => />.
+move=> [pk sk] r2_in r1 _ [s c] e2_in *.
+exact (dec2_correct pk sk s c).
+qed.
+
+end section Generic.
+
 (* The target lemma for the second half, with the same shape as
    hybrid_cca_first. *)
 lemma hybrid_cca_second &m :
@@ -220,11 +241,160 @@ lemma hybrid_cca_second &m :
     - Pr[PRFt.IND(RFt.RF, C2(RandKey, A)).main() @ &m : res]|.
 proof.
 rewrite (Hyb_real A &m) (Hyb_rand A &m) (hop_kem2 RealKey &m) (hop_kem2 RandKey &m).
-rewrite (hop_prf2 RealKey &m) (hop_prf2 RandKey &m).
-have := hop_rf2 &m.
+rewrite (hop_prf2 A RealKey &m) (hop_prf2 A RandKey &m).
+have := hop_rf2 A &m.
 smt().
 qed.
 
 end section.
 
 print hybrid_cca_second.
+
+(* ---------------------------------------------------------------------- *)
+(* The target lemma with a decapsulation failure rate in place of perfect
+   correctness. ML-KEM, the second half of every hybrid the Go code
+   defines, is not perfectly correct, so this is the form that applies to
+   it. The price is three mild hypotheses: the adversary terminates whenever
+   its oracle does, and the first KEM's key generation and encapsulation
+   are lossless distributions. *)
+section.
+
+declare module A <: INDH.Adv_INDCCA {
+  -KEMH.O_CCA2_Default, -KEM2.O_CCA2_Default,
+  -B2V, -C2V, -RFt.RF, -PRFF.PRF
+}.
+
+declare axiom A_ll (O <: KEMH.Oracles_CCA {-A}) :
+  islossless O.decaps => islossless A(O).distinguish.
+
+declare axiom kg1_ll : is_lossless kg1.
+
+declare axiom enc1_ll (pk : pk1) : is_lossless (enc1 pk).
+
+section Generic.
+
+declare module M <: Mode {
+  -A, -KEMH.O_CCA2_Default, -KEM2.O_CCA2_Default,
+  -B2V, -C2V, -RFt.RF, -PRFF.PRF
+}.
+
+declare axiom M_ll : islossless M.ch.
+
+(* As hop_kem2, except that the two games agree only when the challenge's
+   second ciphertext decapsulates to the key encapsulated in it. That event
+   is fixed before the adversary runs and no oracle changes it. *)
+equiv kem2_upto :
+  HG(M, A).main ~ IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(M, A)).main :
+  ={glob A, glob M} /\ !b{2}
+  ==> dec2 KEM2.O_CCA2_Default.sk{2} B2V.c2s{2} = Some B2V.ks{2} => ={res}.
+proof.
+proc; inline *.
+swap{1} 1 1; swap{1} 6 -1.
+swap{2} 15 -13; swap{2} 16 -9.
+wp.
+call (_: dec2 KEM2.O_CCA2_Default.sk B2V.c2s <> Some B2V.ks,
+  KEMH.O_CCA2_Default.sk{1} = (B2V.sk1{2}, KEM2.O_CCA2_Default.sk{2}) /\
+  KEMH.O_CCA2_Default.c'{1} = B2V.cs{2} /\
+  B2V.c2s{2} = B2V.cs{2}.`2 /\
+  KEM2.O_CCA2_Default.c'{2} = B2V.c2s{2}).
++ exact A_ll.
++ proc; inline *; auto => />; smt().
++ by move=> &2 _; proc; inline *; auto.
++ by move=> &1; proc; inline *; auto.
+call (_: true).
+wp; rnd{2}; rnd; wp; rnd; wp; rnd; wp; rnd; auto => />; smt().
+qed.
+
+(* The adversary cannot touch the state the failure event reads. *)
+lemma A_pres2 v1 v2 v3 :
+  phoare[A(B2D(KEM2.O_CCA2_Default(K2))).distinguish :
+    KEM2.O_CCA2_Default.sk = v1 /\ B2V.c2s = v2 /\ B2V.ks = v3
+    ==> KEM2.O_CCA2_Default.sk = v1 /\ B2V.c2s = v2 /\ B2V.ks = v3] = 1%r.
+proof.
+proc (KEM2.O_CCA2_Default.sk = v1 /\ B2V.c2s = v2 /\ B2V.ks = v3) => //.
++ exact A_ll.
+by proc; inline *; auto.
+qed.
+
+(* The failure event of the reduction's game has the probability of the
+   library's correctness game failing for the second KEM. *)
+lemma bad2_corr &m :
+  Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(M, A)).main(false) @ &m :
+     dec2 KEM2.O_CCA2_Default.sk B2V.c2s <> Some B2V.ks]
+  = Pr[KEM2.Correctness(K2).main() @ &m : !res].
+proof.
+byequiv => //; proc; inline *.
+seq 20 8 : (dec2 KEM2.O_CCA2_Default.sk{1} B2V.c2s{1} <> Some B2V.ks{1}
+            <=> k'{2} <> Some k{2}).
++ wp; rnd{1}; rnd{1}; wp; rnd{1}; wp; rnd; wp; rnd; auto => />.
+  smt(kg1_ll enc1_ll dkey_ll).
+exists* KEM2.O_CCA2_Default.sk{1}, B2V.c2s{1}, B2V.ks{1}; elim* => v1 v2 v3.
+wp; call{1} (A_pres2 v1 v2 v3).
+call{1} M_ll.
+by auto.
+qed.
+
+(* So the hybrid game and the reduction's game differ by at most the second
+   KEM's decapsulation failure probability. *)
+lemma kem2_close &m :
+  `|Pr[HG(M, A).main() @ &m : res]
+    - Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(M, A)).main(false) @ &m : res]|
+  <= Pr[KEM2.Correctness(K2).main() @ &m : !res].
+proof.
+rewrite -(bad2_corr &m).
+have h1 : Pr[HG(M, A).main() @ &m : res]
+  <= Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(M, A)).main(false) @ &m :
+        res \/ dec2 KEM2.O_CCA2_Default.sk B2V.c2s <> Some B2V.ks].
++ by byequiv kem2_upto => /#.
+have h2 : Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(M, A)).main(false) @ &m :
+        res /\ !(dec2 KEM2.O_CCA2_Default.sk B2V.c2s <> Some B2V.ks)]
+  <= Pr[HG(M, A).main() @ &m : res].
++ byequiv (_: ={glob A, glob M} /\ !b{1} ==>
+     (res /\ !(dec2 KEM2.O_CCA2_Default.sk B2V.c2s <> Some B2V.ks)){1} => res{2}) => //.
+  by symmetry; conseq kem2_upto => /#.
+have h3 : Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(M, A)).main(false) @ &m : res \/ dec2 KEM2.O_CCA2_Default.sk B2V.c2s <> Some B2V.ks]
+  <= Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(M, A)).main(false) @ &m : res] + Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(M, A)).main(false) @ &m : dec2 KEM2.O_CCA2_Default.sk B2V.c2s <> Some B2V.ks].
++ rewrite Pr[mu_or].
+  have : 0%r <= Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(M, A)).main(false) @ &m : res /\ dec2 KEM2.O_CCA2_Default.sk B2V.c2s <> Some B2V.ks] by rewrite Pr[mu_ge0].
+  smt().
+have h4 : Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(M, A)).main(false) @ &m : res]
+  = Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(M, A)).main(false) @ &m : res /\ dec2 KEM2.O_CCA2_Default.sk B2V.c2s <> Some B2V.ks] + Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(M, A)).main(false) @ &m : res /\ !(dec2 KEM2.O_CCA2_Default.sk B2V.c2s <> Some B2V.ks)].
++ by rewrite Pr[mu_split (dec2 KEM2.O_CCA2_Default.sk B2V.c2s <> Some B2V.ks)].
+have h5 : Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(M, A)).main(false) @ &m : res /\ dec2 KEM2.O_CCA2_Default.sk B2V.c2s <> Some B2V.ks] <= Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(M, A)).main(false) @ &m : dec2 KEM2.O_CCA2_Default.sk B2V.c2s <> Some B2V.ks].
++ by rewrite Pr[mu_sub].
+smt().
+qed.
+
+end section Generic.
+
+(* The target lemma for the second half with ML-KEM's failure rate. It is
+   hybrid_cca_second with one more term: twice the probability that an
+   honest encapsulation under the second KEM fails to decapsulate, once for
+   each side of the IND-CCA game. *)
+lemma hybrid_cca_second_delta &m :
+  `|Pr[INDH.IND_CCA_P(H, KEMH.O_CCA2_Default, A).main(false) @ &m : res]
+    - Pr[INDH.IND_CCA_P(H, KEMH.O_CCA2_Default, A).main(true) @ &m : res]|
+  <=
+  `|Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RealKey, A)).main(false) @ &m : res]
+    - Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RealKey, A)).main(true) @ &m : res]|
+  + `|Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RandKey, A)).main(false) @ &m : res]
+    - Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RandKey, A)).main(true) @ &m : res]|
+  + `|Pr[PRFt.IND(PRFF.PRF, C2(RealKey, A)).main() @ &m : res]
+    - Pr[PRFt.IND(RFt.RF, C2(RealKey, A)).main() @ &m : res]|
+  + `|Pr[PRFt.IND(PRFF.PRF, C2(RandKey, A)).main() @ &m : res]
+    - Pr[PRFt.IND(RFt.RF, C2(RandKey, A)).main() @ &m : res]|
+  + 2%r * Pr[KEM2.Correctness(K2).main() @ &m : !res].
+proof.
+have real_ll : islossless RealKey.ch by proc.
+have rand_ll : islossless RandKey.ch by proc; auto; rewrite dkey_ll.
+have := kem2_close RealKey real_ll &m.
+have := kem2_close RandKey rand_ll &m.
+rewrite (Hyb_real A &m) (Hyb_rand A &m).
+rewrite (hop_prf2 A RealKey &m) (hop_prf2 A RandKey &m).
+have := hop_rf2 A &m.
+smt().
+qed.
+
+end section.
+
+print hybrid_cca_second_delta.
