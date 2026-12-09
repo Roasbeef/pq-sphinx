@@ -33,7 +33,7 @@ written against it.
 | Function | Goose translates it as written | Lean builds the translation | Proved | What stands in the way |
 |---|---|---|---|---|
 | `bigSizeLen` | Yes | Yes | Yes, `wpBigSizeLen`, no hypotheses | Nothing. |
-| `readBigSize` | Yes | Yes | Yes, `wpReadBigSize`, under the hypotheses below | Discharging the hypotheses. |
+| `readBigSize` | Yes | Yes | Yes, `wpReadBigSize`, no hypotheses beyond the package's `isPkgInit` | Nothing. |
 | `appendBigSize` | Yes | Yes | Not attempted | Specifications of `binary.BigEndian.AppendUint16/32/64` and of slice `append`; Perennial translates the bodies but has no specifications for them. |
 | `frameSize` | Yes | Yes | Not attempted | Nothing known; it calls `bigSizeLen`. |
 | `generateFiller` | Yes | Yes, with `deriveKey`, `keystream` and `labelRho` as names with no body | Not attempted | Contracts for `deriveKey` and `keystream` stated against the model's keystream, and a loop invariant over `filler`. |
@@ -65,41 +65,49 @@ copying through a local variable. btclean met the same rejection of
 any of the three, because it calls the KEM only through the `kem.Scheme`
 interface, and a proof can take a contract for that interface as a hypothesis.
 
-## The two proofs
+## The proofs
 
 [PqGoose/BigSizeLen.lean](PqGoose/BigSizeLen.lean) proves `wpBigSizeLen`:
 for every `uint64` value `v`, the translated `bigSizeLen` returns
 `W64 (PqSphinx.bigSizeLen v.toNat)`, where `PqSphinx.bigSizeLen` is the
-function in `docs/formal/lean/PqSphinx/LenCodec.lean`, imported unchanged.
-`wpBigSizeLenCall` is the same triple for a call through the function value,
-given the instance that a call runs the body.
+function in `docs/formal/lean/PqSphinx/LenCodec.lean`. `wpBigSizeLenCall` is
+the same triple for a call through the function value.
 
 [PqGoose/ReadBigSize.lean](PqGoose/ReadBigSize.lean) proves `wpReadBigSize`:
-for every byte slice holding `bs`, the translated `readBigSize` returns the
-value and encoded length that `PqSphinx.bigSizeDec bs` returns, with a nil
-error, when the model accepts, and two zeros with the error that
-`errBigSize` holds when it rejects, and it gives the slice back unchanged.
-It covers the empty slice, the one-byte form, and the three wide forms with
-short input, and with minimal and non-minimal encodings. Its hypotheses are:
+for every byte slice holding `bs`, a call of `readBigSize` returns the value
+and encoded length that `PqSphinx.bigSizeDec bs` returns, with a nil error,
+when the model accepts, and two zeros with the error that `errBigSize` holds
+when it rejects, and it gives the slice back unchanged. It covers the empty
+slice, the one-byte form, and the three wide forms with short input, and with
+minimal and non-minimal encodings.
 
-| Hypothesis | What it assumes | How it could be discharged |
-|---|---|---|
-| `BigEndianUint16Spec`, `BigEndianUint32Spec`, `BigEndianUint64Spec` | `binary.BigEndian.UintN(b)`, called through the package variable, returns the big-endian value of the first `N/8` bytes and leaves the slice unchanged. | Perennial has proved specifications for `Uint32` and `Uint64` (in the value-method form, under `encoding/binary`'s package initialisation) and none for `Uint16`; btclean proved its `LittleEndian` widths from the translated bodies in the same way. |
-| `FuncUnfold bigSizeLen [] bigSizeLen.impl` | A call of `bigSizeLen` runs its translated body. | It is a field of the package's generated `Assumptions` class, which every Perennial proof of a package takes. |
-| `globalAddr errBigSize ↦□ e` | The package variable `errBigSize` holds some error `e`, read only. | The package initialisation, which needs every package variable translated (the restricted configuration leaves the other error variables without bodies). |
+The spike's version of `wpReadBigSize` took five hypotheses: three
+`binary.BigEndian` width specifications, the instance saying a call of
+`bigSizeLen` runs its body, and `errBigSize` holding some error. All five are
+now discharged, and the theorem's only precondition is the package's
+`isPkgInit`:
 
-Each theorem also takes Perennial's semantic classes (`GooseSemantics`,
-`go.Semantics` and the rest) as instance parameters, as btclean's theorems
-do. The trusted base is that of any Perennial proof: Goose's translation,
-Perennial's semantics of Go, and the Go compiler and runtime. The triples are
-partial correctness. Lean's `#print axioms` for all three theorems reports
-`propext`, `Classical.choice` and `Quot.sound` and nothing else, so there is
-no `sorry` and no added axiom.
+| Former hypothesis | How it is discharged |
+|---|---|
+| `BigEndianUint32Spec`, `BigEndianUint64Spec` | Perennial's own `encoding.binary.wp_BigEndian_Uint32` and `wp_BigEndian_Uint64`, restated with the model's `beNat` by a lemma that little-endian decoding of a reversed list is `beNat` ([PqGoose/BigEndian.lean](PqGoose/BigEndian.lean)). |
+| `BigEndianUint16Spec` | Perennial has no `Uint16` specification, so `bigEndian.wp_Uint16` proves it from the translated body, and `wp_BigEndian_Uint16` lifts it to the call through the package variable, as Perennial does for the other widths. |
+| `FuncUnfold bigSizeLen [] bigSizeLen.impl` | A field of the package's generated `Assumptions` class, which the theorem takes as an instance, as every Perennial proof of a package does. |
+| `globalAddr errBigSize ↦□ e` | [PqGoose/Init.lean](PqGoose/Init.lean) defines the package's `isPkgInit` as `errors.newVar` of each of its ten error variables and proves the translated initializer establishes it (`wp_initialize'`, from Perennial's proofs of the `errors` and `encoding/binary` initializers). `wpReadBigSize` reads `errBigSize` out of it and returns the error the variable holds. |
+
+This took adding the package's nine exported error variables to the Goose
+configuration, since the initializer runs all of them and a variable without
+a body cannot be stepped through.
+
+Each theorem takes Perennial's semantic classes (`GooseSemantics`,
+`go.Semantics` and the rest) and the package's `Assumptions` class as
+instance parameters; `wp_initialize'` also takes `HasExt reflectExt`, as
+Perennial's own initializer proofs do. The trusted base is that of any
+Perennial proof: Goose's translation, Perennial's semantics of Go, and the Go
+compiler and runtime. The triples are partial correctness.
 
 Composed with the model's `bigSize_lawful`, `wpReadBigSize` says the Go
 decoder reads back what the model's encoder writes. The Go encoder,
-`appendBigSize`, is not proved, so this does not yet say the Go encoder and
-Go decoder round trip. That is the next step on the codec.
+`appendBigSize`, is the next step on the codec.
 
 ## How the cryptographic calls would be handled
 

@@ -5,7 +5,7 @@ import PqGoose.ReadBigSize
 
 Each theorem of this project must depend on Lean's three standard axioms and
 nothing else, so no `sorry` and no added axiom. `#guard_msgs` fails the build
-if the printed list changes.
+if a printed list changes.
 -/
 
 /-- info: 'Perennial.wpBigSizeLen' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -16,3 +16,13 @@ if the printed list changes.
 
 /-- info: 'Perennial.wpReadBigSize' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Perennial.wpReadBigSize
+
+/--
+info: 'Perennial.encoding.binary.wp_BigEndian_Uint16' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Perennial.encoding.binary.wp_BigEndian_Uint16
+
+/--
+info: 'Perennial.github_com.roasbeef.pq_sphinx.wp_initialize'' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Perennial.github_com.roasbeef.pq_sphinx.wp_initialize'

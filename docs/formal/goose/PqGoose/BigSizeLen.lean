@@ -68,9 +68,9 @@ theorem wpBigSizeLen (v : w64) :
         wp_end
 
 /-- The same triple for a call through the function value `@! bigSizeLen`, as
-callers in the translation make it, given that calling it runs its body. -/
-theorem wpBigSizeLenCall
-    [FuncUnfold github_com.roasbeef.pq_sphinx.bigSizeLen [] github_com.roasbeef.pq_sphinx.bigSizeLen.impl]
+callers in the translation make it. The package's `Assumptions` class says
+that such a call runs the body. -/
+theorem wpBigSizeLenCall [github_com.roasbeef.pq_sphinx.Assumptions]
     (v : w64) :
     {{ (True : IProp GF) }}
       (App (Val (@! github_com.roasbeef.pq_sphinx.bigSizeLen)) (Val #v))

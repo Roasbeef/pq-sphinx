@@ -81,7 +81,8 @@ opaque MemoryReplayLog.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque Router.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
-opaque labelRho [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def labelRho [GooseExts] [GoGlobalContext] : val :=
+  #(go!"rho")
 
 opaque labelMu [GooseExts] [GoGlobalContext] : val
 
@@ -110,47 +111,29 @@ noncomputable def errBigSize [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def ErrFailureSize [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/pq-sphinx.ErrFailureSize"
 
-opaque ErrFailureSize.init [GooseExts] [GoGlobalContext] : val
-
 noncomputable def ErrFailureOrigin [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/pq-sphinx.ErrFailureOrigin"
-
-opaque ErrFailureOrigin.init [GooseExts] [GoGlobalContext] : val
 
 noncomputable def ErrRoute [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/pq-sphinx.ErrRoute"
 
-opaque ErrRoute.init [GooseExts] [GoGlobalContext] : val
-
 noncomputable def ErrPacketSize [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/pq-sphinx.ErrPacketSize"
-
-opaque ErrPacketSize.init [GooseExts] [GoGlobalContext] : val
 
 noncomputable def ErrVersion [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/pq-sphinx.ErrVersion"
 
-opaque ErrVersion.init [GooseExts] [GoGlobalContext] : val
-
 noncomputable def ErrParams [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/pq-sphinx.ErrParams"
-
-opaque ErrParams.init [GooseExts] [GoGlobalContext] : val
 
 noncomputable def ErrHMAC [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/pq-sphinx.ErrHMAC"
 
-opaque ErrHMAC.init [GooseExts] [GoGlobalContext] : val
-
 noncomputable def ErrFrame [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/pq-sphinx.ErrFrame"
 
-opaque ErrFrame.init [GooseExts] [GoGlobalContext] : val
-
 noncomputable def ErrReplay [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/pq-sphinx.ErrReplay"
-
-opaque ErrReplay.init [GooseExts] [GoGlobalContext] : val
 
 noncomputable def deriveKey [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/roasbeef/pq-sphinx.deriveKey"
@@ -618,35 +601,62 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Val #(go!"pqsphinx: invalid BigSize"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Val #(go!"pqsphinx: wrong failure message size"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Val #(go!"pqsphinx: failure message matches no hop"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Val #(go!"pqsphinx: invalid route"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Val #(go!"pqsphinx: wrong packet size"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Val #(go!"pqsphinx: unknown packet version"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Val #(go!"pqsphinx: invalid parameters"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Val #(go!"pqsphinx: packet HMAC mismatch"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Val #(go!"pqsphinx: malformed hop frame"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Val #(go!"pqsphinx: replayed packet"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
   (App (Val doExecute)
-  (App (Val ErrReplay.init) (Val #())))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr ErrReplay))) (Val #())) (Var "$r0")))))))
   (App (Val doExecute)
-  (App (Val ErrFrame.init) (Val #()))))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr ErrFrame))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val ErrHMAC.init) (Val #()))))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr ErrHMAC))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val ErrParams.init) (Val #()))))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr ErrParams))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val ErrVersion.init) (Val #()))))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr ErrVersion))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val ErrPacketSize.init) (Val #()))))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr ErrPacketSize))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val ErrRoute.init) (Val #()))))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr ErrRoute))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val ErrFailureOrigin.init) (Val #()))))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr ErrFailureOrigin))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val ErrFailureSize.init) (Val #()))))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr ErrFailureSize))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr errBigSize))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
@@ -654,7 +664,25 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.errors.initialize') (Val #()))))))
   (App (Val doExecute)
-  (App (Val (go.GlobalAlloc errBigSize go.error)) (Val #()))))))))
+  (App (Val (go.GlobalAlloc errBigSize go.error)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc ErrFailureSize go.error)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc ErrFailureOrigin go.error)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc ErrRoute go.error)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc ErrPacketSize go.error)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc ErrVersion go.error)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc ErrParams go.error)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc ErrHMAC go.error)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc ErrFrame go.error)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc ErrReplay go.error)) (Val #()))))))))
 
 opaque Hop.nonempty_type : NonemptyType.{0}
 def Hop : Type := Hop.nonempty_type.type

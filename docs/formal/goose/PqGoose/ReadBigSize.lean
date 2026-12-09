@@ -1,4 +1,6 @@
 import PqGoose.BigSizeLen
+import PqGoose.BigEndian
+import PqGoose.Init
 
 /-!
 # The translated `readBigSize` returns the model's `bigSizeDec`
@@ -10,12 +12,14 @@ error held by `errBigSize` with two zeros when it rejects. It covers the empty
 slice, the one-byte form, and the three wide forms with short input, minimal
 and non-minimal encodings.
 
-The facts about callees are hypotheses, in the style of btclean's
-`LittleEndianUint16Spec`: the three `binary.BigEndian` widths
-(`BigEndianUint16Spec` and its siblings), the instance saying a call of
-`bigSizeLen` runs its body, and the package variable `errBigSize` holding some
-error `e`. None of them is discharged here. The triple is partial correctness,
-as every Perennial `wp` triple is.
+The theorem has no hypotheses beyond Perennial's semantic classes and the
+package's generated `Assumptions` class, which every Perennial proof of a
+package takes and which says that a call of a translated function runs its
+body. Its precondition is the package's `isPkgInit`, which
+`PqGoose/Init.lean` proves the package initializer establishes. The
+`binary.BigEndian` widths come from Perennial's proofs for 32 and 64 bits and
+from `PqGoose/BigEndian.lean` for 16 bits. The triple is partial
+correctness, as every Perennial `wp` triple is.
 -/
 
 namespace PqSphinx
@@ -60,32 +64,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [go.Semantics]
 
-/-- Go-library assumption: `binary.BigEndian.Uint16(b)`, called through the
-package variable as the translation calls it, on a slice whose first two
-bytes are `bs`, returns their big-endian value. -/
-def BigEndianUint16Spec : Prop :=
-  ∀ (b : GoSlice) (bs rem : List w8) (dq : DFrac), bs.length = 2 →
-    {{ (b ↦*{dq} (bs ++ rem) : IProp GF) }}
-      (App (Val ((globalAddr encoding.binary.BigEndian) @!!
-        go.GoType.PointerType encoding.binary.bigEndian.ty @!! go!"Uint16")) (Val #b))
-    {{ RET #(BitVec.ofNat 16 (PqSphinx.beNat (bs.map UInt8.ofBitVec))); b ↦*{dq} (bs ++ rem) }}
-
-/-- As `BigEndianUint16Spec`, for four bytes. -/
-def BigEndianUint32Spec : Prop :=
-  ∀ (b : GoSlice) (bs rem : List w8) (dq : DFrac), bs.length = 4 →
-    {{ (b ↦*{dq} (bs ++ rem) : IProp GF) }}
-      (App (Val ((globalAddr encoding.binary.BigEndian) @!!
-        go.GoType.PointerType encoding.binary.bigEndian.ty @!! go!"Uint32")) (Val #b))
-    {{ RET #(BitVec.ofNat 32 (PqSphinx.beNat (bs.map UInt8.ofBitVec))); b ↦*{dq} (bs ++ rem) }}
-
-/-- As `BigEndianUint16Spec`, for eight bytes. -/
-def BigEndianUint64Spec : Prop :=
-  ∀ (b : GoSlice) (bs rem : List w8) (dq : DFrac), bs.length = 8 →
-    {{ (b ↦*{dq} (bs ++ rem) : IProp GF) }}
-      (App (Val ((globalAddr encoding.binary.BigEndian) @!!
-        go.GoType.PointerType encoding.binary.bigEndian.ty @!! go!"Uint64")) (Val #b))
-    {{ RET #(BitVec.ofNat 64 (PqSphinx.beNat (bs.map UInt8.ofBitVec))); b ↦*{dq} (bs ++ rem) }}
-
 /-- The Go result of `readBigSize` that the model's decoder predicts. -/
 def readBigSizeRet (bs : List w8) (e : GoInterface) : val :=
   match PqSphinx.bigSizeDec (bs.map UInt8.ofBitVec) with
@@ -93,15 +71,28 @@ def readBigSizeRet (bs : List w8) (e : GoInterface) : val :=
   | none => PairV (PairV #(W64 0) #(W64 0)) #e
 
 /-- The translated `readBigSize` returns what `bigSizeDec` returns: the value
-and the length on success, and `errBigSize` on failure. -/
-theorem wpReadBigSize [FuncUnfold bigSizeLen [] bigSizeLen.impl]
-    (h16 : BigEndianUint16Spec (GF := GF)) (h32 : BigEndianUint32Spec (GF := GF))
-    (h64 : BigEndianUint64Spec (GF := GF))
-    (b : GoSlice) (bs : List w8) (dq : DFrac) (e : GoInterface) :
-    {{ (b ↦*{dq} bs : IProp GF) ∗ globalAddr errBigSize ↦□ e }}
-      (App (Val readBigSize.impl) (Val #b))
-    {{ RET (readBigSizeRet bs e); b ↦*{dq} bs }} := by
-  wp_start as ⟨Hb, #He⟩
+and the length on success, and the error `errBigSize` holds on failure. -/
+theorem wpReadBigSize [github_com.roasbeef.pq_sphinx.Assumptions]
+    (b : GoSlice) (bs : List w8) (dq : DFrac) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.pq_sphinx ∗ b ↦*{dq} bs }}
+      (App (Val (@! readBigSize)) (Val #b))
+    {{ (e : GoInterface), RET (readBigSizeRet bs e);
+        b ↦*{dq} bs ∗ globalAddr errBigSize ↦□ e }} := by
+  wp_start as Hb
+  ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.pq_sphinx $$ []
+  · iPkgInit
+  ihave #Hbin : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hn := errBigSize_of_init $$ Hpkg
+  iunfold errors.newVar at Hn
+  icases Hn with ⟨%x, #He, -, -⟩
+  ispecialize HΦ $$ %(interface.mkOk (go.GoType.PointerType errors.errorString.ty) #x)
+  generalize interface.mkOk (go.GoType.PointerType errors.errorString.ty) #x = e
+  ihave HΦ : (b ↦*{dq} bs -∗ Φ (readBigSizeRet bs e)) $$ [HΦ]
+  · iintro Hb
+    iapply HΦ
+    iframe
+    iexact He
   wp_auto
   ihave %Hlen := ownSlice_len $$ Hb
   wp_if_destruct
@@ -151,7 +142,7 @@ theorem wpReadBigSize [FuncUnfold bigSizeLen [] bigSizeLen.impl]
         generalize hrem : rest.drop 2 = rem at Hsplit2
         have Hr2 : r2.length = 2 := by rw [← hr2]; simp; omega
         subst Hsplit2
-        wp_apply h16 _ r2 rem dq Hr2 $$ [$H2] with H2
+        wp_apply encoding.binary.wp_BigEndian_Uint16 _ r2 rem dq Hr2 $$ [$H2] with H2
         generalize hn : PqSphinx.beNat (r2.map UInt8.ofBitVec) = n
         have hlt : n < 65536 := by
           have := PqSphinx.beNat_lt (r2.map UInt8.ofBitVec)
@@ -210,7 +201,7 @@ theorem wpReadBigSize [FuncUnfold bigSizeLen [] bigSizeLen.impl]
           generalize hrem : rest.drop 4 = rem at Hsplit2
           have Hr2 : r2.length = 4 := by rw [← hr2]; simp; omega
           subst Hsplit2
-          wp_apply h32 _ r2 rem dq Hr2 $$ [$H2] with H2
+          wp_apply encoding.binary.wp_BigEndian_Uint32_beNat _ r2 rem dq Hr2 $$ [$H2] with H2
           generalize hn : PqSphinx.beNat (r2.map UInt8.ofBitVec) = n
           have hlt : n < 4294967296 := by
             have := PqSphinx.beNat_lt (r2.map UInt8.ofBitVec)
@@ -271,7 +262,7 @@ theorem wpReadBigSize [FuncUnfold bigSizeLen [] bigSizeLen.impl]
             generalize hrem : rest.drop 8 = rem at Hsplit2
             have Hr2 : r2.length = 8 := by rw [← hr2]; simp; omega
             subst Hsplit2
-            wp_apply h64 _ r2 rem dq Hr2 $$ [$H2] with H2
+            wp_apply encoding.binary.wp_BigEndian_Uint64_beNat _ r2 rem dq Hr2 $$ [$H2] with H2
             generalize hn : PqSphinx.beNat (r2.map UInt8.ofBitVec) = n
             have hlt : n < 18446744073709551616 := by
               have := PqSphinx.beNat_lt (r2.map UInt8.ofBitVec)

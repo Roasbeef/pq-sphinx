@@ -1,6 +1,10 @@
-# Translate only the BigSize codec, frameSize and generateFiller. Every other
-# declaration is axiomatized (a name with no body). keystream and deriveKey are
-# axiomatized, so generateFiller's translation calls opaque names for them.
+# Which declarations of the root package Goose translates with bodies. Every
+# other declaration is axiomatized (a name with no body), so a proof cannot
+# depend on it. The package's error variables are translated so that its
+# initializer, which runs all of them, can be proved. keystream and deriveKey
+# stay axiomatized: generateFiller's proof takes them as contracts.
 translate = ["!*", "bigSizeLen", "appendBigSize", "readBigSize", "errBigSize",
-  "frameSize", "HMACSize", "xorBytes", "generateFiller"]
+  "frameSize", "HMACSize", "xorBytes", "generateFiller", "labelRho",
+  "ErrRoute", "ErrPacketSize", "ErrVersion", "ErrHMAC", "ErrFrame", "ErrReplay",
+  "ErrParams", "ErrFailureSize", "ErrFailureOrigin"]
 imports = ["!*", "encoding/binary", "errors"]
