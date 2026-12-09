@@ -23,7 +23,7 @@ fi
 cd "$(dirname "$0")"
 
 # Dependencies first: each proof file requires Combiner.ec.
-files=(Combiner HybridFirst HybridSecond XorAttack)
+files=(Combiner HybridFirst HybridSecond XorAttack MultiChal HybridMulti)
 
 if [ -n "${EASYCRYPT:-}" ]; then
 	ec=($EASYCRYPT)

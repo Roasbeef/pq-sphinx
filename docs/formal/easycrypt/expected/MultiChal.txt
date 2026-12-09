@@ -1,0 +1,11 @@
+* In [lemmas or axioms]:
+
+lemma mc_from_single:
+  forall (A(O : KEM.Oracles_CCA) <: Adv_MC{-KEM.O_CCA2_Default, -MCO, -RV}),
+    0 < q =>
+    forall &m,
+      `|Pr[MC(A).main(false) @ &m : res] - Pr[MC(A).main(true) @ &m : res]| =
+      q%r *
+      `|Pr[IND.IND_CCA_P(K, KEM.O_CCA2_Default, B(A)).main(false) @ &m : res] -
+        Pr[IND.IND_CCA_P(K, KEM.O_CCA2_Default, B(A)).main(true) @ &m : res]|.
+
