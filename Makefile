@@ -43,14 +43,16 @@ vectors:
 doc-check:
 	@bash scripts/doc_check.sh
 
-# Build the Lean model, check its proofs, and run it against the test vectors.
-# Fails if the extracted vector data is stale. Needs elan; not part of check.
+# Build the Lean model, check its proofs, and run it against the test vectors,
+# the generated corpus of routes and the negative cases. Fails if the
+# generated data is stale. Needs elan; not part of check.
 lean:
 	@go run ./docs/formal/lean/gen | diff -q - docs/formal/lean/PqSphinxVectors/Data.lean >/dev/null \
 		|| (echo "docs/formal/lean/PqSphinxVectors/Data.lean is stale: run make lean-vectors" && exit 1)
 	cd docs/formal/lean && lake build
 
-# Rewrite the Lean model's vector data from testdata/vectors.json.
+# Rewrite the Lean model's data from testdata/vectors.json and the Go code.
+# The generator is deterministic; it prints the corpus counts to stderr.
 lean-vectors:
 	go run ./docs/formal/lean/gen > docs/formal/lean/PqSphinxVectors/Data.lean
 
