@@ -1,125 +1,84 @@
 import PqSphinxVectors.Data
+import PqSphinxHarness.Run
 
 /-!
-# The model against the Go test vectors
+# The model against the Go code
 
-Each route in `testdata/vectors.json` is run through the model with the real
-keystreams and the real BigSize codec. The checks are `#guard`s, so `lake build`
-fails if any of them does not hold.
+Runs the comparisons of `PqSphinxHarness/Run.lean` on the data `gen/main.go`
+wrote into `Data.lean`. Every check is a `#guard`, so `lake build` fails if the
+model and the Go code disagree on any route or packet. The counts are stated
+here rather than read from the data, so a route or case that goes missing from
+the generator's output fails the build too.
 
-Two inputs are not computed from first principles, and the checks are only as
-strong as that allows:
-
-* The MAC. The model treats it as opaque, so each hop's MAC is instantiated as
-  the constant HMAC recorded in that hop's packet. The checks therefore say
-  nothing about what the HMAC covers; they say the bytes around it line up.
-* The padding. The Go code draws it from a seeded SHAKE-256 stream that the
-  model does not reproduce. It is recovered from the final hop's packet: the
-  bytes after the final frame, decrypted under the final hop's stream. That
-  makes the padding region of the final hop's routing info agree by
-  construction. Everything else is computed: the final frame, the filler, and
-  every byte of every earlier hop's routing info.
-
-Two more limits follow from the data. Each built packet's own `ct` and `hmac`
-fields come from the recorded hop, so in `wrapMatches` and `everyHopMatches`
-they agree by construction; what is tested there is each routing info, with
-the next ciphertext and next HMAC inside its frames. And every payload in the
-vectors is under 253 bytes, so only the one-byte BigSize form is exercised
-against the Go; the longer forms are covered by `bigSize_lawful` alone. The
-single-hop route has an empty filler, so `fillerMatches` is trivial for it.
+The harness is precompiled (see `lakefile.toml`), so the model's functions run
+as native code; the whole file checks in a few seconds.
 -/
 
 namespace PqSphinx.Vectors
 
-/-- The value of one hex digit. -/
-def hexVal (c : Char) : Nat :=
-  if c.isDigit then c.toNat - '0'.toNat else c.toNat - 'a'.toNat + 10
+/-! ## The routes -/
 
-/-- Decodes a lowercase hex string. -/
-def unhex (s : String) : Bytes :=
-  go s.toList
-where
-  /-- Decodes pairs of digits. -/
-  go : List Char → Bytes
-    | a :: b :: t => (hexVal a * 16 + hexVal b).toUInt8 :: go t
-    | _ => []
+#guard vectors.length = 4
+#guard corpus.length = 38
+#guard (vectors ++ corpus).foldl (fun n v => n + v.hops.length) 0 = 327
 
-/-- A keystream read from recorded bytes; positions past the end read as zero,
-so a model that read further than the Go code would fail the checks. -/
-def streamOf (b : Bytes) : Keystream :=
-  let a := b.toArray
-  fun j => a.getD j 0
+#guard vectors.all routeMatches
+#guard corpus.all routeMatches
 
-/-- The geometry of a route: its sizes, a 32-byte HMAC, and BigSize. -/
-def geom (v : Route) : Geometry := ⟨v.R, v.C, 32, bigSize⟩
+/-! What the corpus covers, stated so that a change to the generator that
+drops a kind of route fails here. -/
 
-/-- The model's view of a recorded hop. -/
-def hopOf (h : HopData) : Hop :=
-  { payload := unhex h.payload, ct := unhex h.ct, ks := streamOf (unhex h.ks),
-    mac := fun _ _ => unhex h.hmac }
+-- Every hop count from 1 to 20 on the 20-hop DHKEM-secp256k1 parameter set,
+-- and the 50 empty payloads that are the most hops its routing info holds.
+#guard (List.range 20).all fun n => corpus.any fun v =>
+  v.kem = "DHKEM-secp256k1" && v.R = 3267 && v.hops.length = n + 1
+#guard corpus.any fun v => v.R = 3267 && v.hops.length = 50 && used v = v.R
 
-/-- The packet a recorded hop receives. -/
-def packetOf (h : HopData) : Packet := ⟨unhex h.ct, unhex h.ri, unhex h.hmac⟩
+-- Routes that fill the routing info exactly, and routes one byte short.
+#guard (corpus.filter fun v => used v = v.R).length ≥ 5
+#guard (corpus.filter fun v => used v + 1 = v.R).length ≥ 2
 
-/-- The padding, recovered from the final hop's routing info. -/
-def padOf (v : Route) : Bytes :=
-  match v.hops.getLast? with
-  | none => []
-  | some last =>
-    let h := hopOf last
-    let f := frameLen (geom v) h true
-    let ri := unhex last.ri
-    (List.range v.R).map fun j =>
-      if f + j < v.R then ri.getD (f + j) 0 ^^^ h.ks (f + j) else 0
+-- Payload lengths on each side of the one-byte to three-byte BigSize
+-- boundary, at a final hop and at a forwarding hop.
+#guard [0, 1, 252, 253, 254].all fun l => corpus.any fun v =>
+  (v.hops.getLast?.map fun h => (unhex h.payload).length) = some l
+#guard [0, 1, 252, 253, 254].all fun l => corpus.any fun v =>
+  v.hops.dropLast.any fun h => (unhex h.payload).length = l
 
-/-- The packet the wrap builds for each hop of a route. -/
-def packetsFrom (g : Geometry) (φ pad : Bytes) : List Hop → List Packet
-  | [] => []
-  | h :: rest => wrapAux g φ pad h rest :: packetsFrom g φ pad rest
+-- The largest payload any route carries, the largest a packet can hold.
+#guard corpus.any fun v => v.hops.any fun h => (unhex h.payload).length = 65432
 
-/-- The model's wrap reproduces the first hop's packet. -/
-def wrapMatches (v : Route) : Bool :=
-  wrap (geom v) (padOf v) (v.hops.map hopOf) = (v.hops.head?.map packetOf)
+-- Every KEM family: ML-KEM, Kaiburr, a Diffie-Hellman KEM, and a hybrid.
+#guard ["ML-KEM-512", "ML-KEM-768", "ML-KEM-1024", "Kaiburr-1792", "DHKEM-secp256k1",
+  "DHKEM-secp384k1", "DHKEM-P521", "DHKEM-secp256k1+ML-KEM-768",
+  "DHKEM-secp384k1+ML-KEM-1024", "DHKEM-P521+ML-KEM-1024"].all fun k =>
+    (vectors ++ corpus).any fun v => v.kem = k
 
-/-- The wrap reproduces the packet every hop receives. -/
-def everyHopMatches (v : Route) : Bool :=
-  let hs := v.hops.map hopOf
-  packetsFrom (geom v) (filler (geom v) hs.dropLast) (padOf v) hs =
-    v.hops.map packetOf
+/-! ## Single packets
 
-/-- The model's filler is the tail of the final hop's recorded routing info. -/
-def fillerMatches (v : Route) : Bool :=
-  let φ := filler (geom v) (v.hops.map hopOf).dropLast
-  match v.hops.getLast? with
-  | none => false
-  | some last => (unhex last.ri).drop (v.R - φ.length) = φ
+Each case is one packet at one hop. The model's `peel` runs with the hop's
+keystream and with a MAC keyed from the hop's true shared secret over the
+packet's own version byte and the associated data the hop was given. Where the
+case alters the ciphertext, `Process` decapsulates to some other secret and
+fails the HMAC; the model, which has no decapsulation, fails the HMAC because
+the ciphertext it covers changed. Both reject; the reasons differ in that one
+respect. -/
 
-/-- Peeling each recorded packet gives the recorded payload and the next
-recorded packet, or the payload alone at the final hop. -/
-def peelMatches (v : Route) : Bool :=
-  let rec go : List HopData → Bool
-    | [] => true
-    | [h] => peel (geom v) (hopOf h).ks (hopOf h).mac (packetOf h) =
-        some (.final (unhex h.payload))
-    | h :: h' :: rest =>
-      peel (geom v) (hopOf h).ks (hopOf h).mac (packetOf h) =
-          some (.forward (unhex h.payload) (packetOf h')) && go (h' :: rest)
-  go v.hops
+#guard peelCases.length = 39
+#guard (peelCases.filter accepted).length = 9
+#guard peelCases.all caseMatches
 
-/-- Delivering the recorded first packet along the route yields every
-payload. -/
-def deliverMatches (v : Route) : Bool :=
-  match v.hops.head? with
-  | none => false
-  | some h0 =>
-    deliver (geom v) (packetOf h0) (v.hops.map hopOf) =
-      some (v.hops.map fun h => unhex h.payload)
+-- Every rejection class `Process` has for a single packet appears.
+#guard ["ErrVersion", "ErrPacketSize", "ErrHMAC", "ErrFrame", "final", "forward"].all
+  fun k => peelCases.any fun c => c.verdict = k
 
-#guard all.length = 4
-#guard all.all wrapMatches
-#guard all.all everyHopMatches
-#guard all.all fillerMatches
-#guard all.all peelMatches
-#guard all.all deliverMatches
+/-! ## Routes the builder refuses
+
+`NewPacket` checks that the frames fit before any public-key work, and the
+model's `wrap` makes the same check. Only the payload lengths matter to it, so
+the hops are given zero payloads of those lengths and no ciphertext. -/
+
+#guard refused.length = 5
+#guard refused.all fun r => r.verdict = "ErrRoute" && (refusedWrap r).isNone
 
 end PqSphinx.Vectors

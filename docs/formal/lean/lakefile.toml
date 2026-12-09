@@ -1,12 +1,21 @@
 name = "pqsphinx"
 defaultTargets = ["PqSphinx", "PqSphinxVectors", "PqKaiburr"]
 
-# The model and its theorems.
+# The model and its theorems. Precompiled so that the vector check runs the
+# model's functions as native code rather than in the interpreter.
 [[lean_lib]]
 name = "PqSphinx"
+precompileModules = true
 
-# The check of the model against testdata/vectors.json. Its #guard commands
-# fail the build on a mismatch.
+# The code that runs the model on the Go data: SHA-256, HMAC, and the
+# comparisons. Precompiled for the same reason.
+[[lean_lib]]
+name = "PqSphinxHarness"
+precompileModules = true
+
+# The check of the model against the Go code. Its #guard commands fail the
+# build on a mismatch. Not precompiled: its data module is large, and only
+# its imports need to be fast.
 [[lean_lib]]
 name = "PqSphinxVectors"
 
