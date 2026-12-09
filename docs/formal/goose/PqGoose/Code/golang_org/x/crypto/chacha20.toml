@@ -1,0 +1,10 @@
+# The Cipher type definition and names only: no function or method gets a
+# body, so a proof takes newStream and Cipher.XORKeyStream as contracts.
+translate = ["!*"]
+translate_types = true
+imports = ["!*"]
+
+# The package's one variable is a compile-time interface check.
+[[skip]]
+names = ["_@chacha_generic.go:61"]
+reason = "a nil pointer converted to an interface, assigned to the blank identifier: no allocation; cannot panic; no effect"

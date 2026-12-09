@@ -1,4 +1,6 @@
 import PqGoose.Code.github_com.roasbeef.pq_sphinx
+import PqGoose.GeneratedProof.github_com.roasbeef.pq_sphinx
+import PqGoose.Stubs
 import PqGoose.Init
 import PqGoose.BigEndian
 import PqGoose.BigSizeLen
