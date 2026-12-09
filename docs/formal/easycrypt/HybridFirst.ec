@@ -4,10 +4,12 @@
    steps, written once for either Mode so the same reductions serve both
    sides of the IND-CCA game:
 
-     IND_CCA_P(H).main(b)        = HG(M)                      (Hyb_real, Hyb_rand)
-     HG(M)                       = IND_CCA_P(K1, B1(M)).main(false)   (hop_kem)
-     IND_CCA_P(K1, B1(M)).main(true) = PRF real game for C1(M)        (hop_prf)
-     PRF random game, C1(RealKey) = PRF random game, C1(RandKey)      (hop_rf)
+     IND_CCA_P(H).main(b)            = HG(M)                       (Hyb_real, Hyb_rand)
+     HG(M)                           = IND_CCA_P(K1, B1(M)).main(false)  (hop_kem)
+     IND_CCA_P(K1, B1(M)).main(true) = PRF real game, C1(M)              (hop_prf)
+     PRF random game, C1(RealKey)    = PRF random game, C1(RandKey)      (hop_rf)
+
+   Hyb_real and Hyb_rand are in Combiner.ec, since both proofs use them.
 
    The first half's IND-CCA advantage pays for replacing its secret with a
    uniform key, the PRF advantage pays for replacing HMAC under that key with
@@ -131,26 +133,6 @@ declare module A <: INDH.Adv_INDCCA {
 declare axiom dec1_correct (pk : pk1) (sk : sk1) (s : key) (c : ct1) :
   (pk, sk) \in kg1 => (s, c) \in enc1 pk => dec1 sk c = Some s.
 
-(* The library's game with b = false is HG with the real key. *)
-lemma Hyb_real &m :
-  Pr[INDH.IND_CCA_P(H, KEMH.O_CCA2_Default, A).main(false) @ &m : res]
-  = Pr[HG(RealKey, A).main() @ &m : res].
-proof.
-byequiv => //; proc; inline *.
-wp; call (_: ={glob KEMH.O_CCA2_Default}); first by sim.
-wp; rnd{1}; auto => />; exact dkey_ll.
-qed.
-
-(* The library's game with b = true is HG with a fresh key. *)
-lemma Hyb_rand &m :
-  Pr[INDH.IND_CCA_P(H, KEMH.O_CCA2_Default, A).main(true) @ &m : res]
-  = Pr[HG(RandKey, A).main() @ &m : res].
-proof.
-byequiv => //; proc; inline *.
-wp; call (_: ={glob KEMH.O_CCA2_Default}); first by sim.
-wp; rnd; wp; auto.
-qed.
-
 section Generic.
 
 declare module M <: Mode {
@@ -252,7 +234,7 @@ lemma hybrid_cca_first &m :
   + `|Pr[PRFt.IND(PRFF.PRF, C1(RandKey, A)).main() @ &m : res]
     - Pr[PRFt.IND(RFt.RF, C1(RandKey, A)).main() @ &m : res]|.
 proof.
-rewrite (Hyb_real &m) (Hyb_rand &m) (hop_kem RealKey &m) (hop_kem RandKey &m).
+rewrite (Hyb_real A &m) (Hyb_rand A &m) (hop_kem RealKey &m) (hop_kem RandKey &m).
 rewrite (hop_prf RealKey &m) (hop_prf RandKey &m).
 have := hop_rf &m.
 smt().

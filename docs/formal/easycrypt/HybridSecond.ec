@@ -1,0 +1,230 @@
+(* The hybrid is IND-CCA if its second half is.
+
+   This is HybridFirst.ec with the roles of the halves exchanged, and with
+   the same chain of games:
+
+     IND_CCA_P(H).main(b)            = HG(M)                       (Hyb_real, Hyb_rand)
+     HG(M)                           = IND_CCA_P(K2, B2(M)).main(false)  (hop_kem2)
+     IND_CCA_P(K2, B2(M)).main(true) = PRF real game, C2(M)              (hop_prf2)
+     PRF random game, C2(RealKey)    = PRF random game, C2(RandKey)      (hop_rf2)
+
+   The hybrid is not symmetric in its halves: the first half's secret keys
+   the PRF with index 1 and is XORed on the left. So this is a second proof
+   rather than an instance of the first; it is written out in full so that
+   each statement is about the hybrid exactly as defined in Combiner.ec. *)
+
+require import AllCore Distr DBool FMap.
+require import Combiner.
+
+(* ---------------------------------------------------------------------- *)
+(* The reduction to the second KEM's IND-CCA game. It makes the first half
+   itself. For the second half it asks its own decapsulation oracle, except
+   at the challenge's second ciphertext, where it uses the key the game
+   handed it. *)
+module B2V = {
+  var sk1 : sk1
+  var c2s : ct2
+  var cs : ct1 * ct2
+  var ks : key
+}.
+
+module B2D (O : KEM2.Oracles_CCA) : KEMH.Oracles_CCA = {
+  proc decaps(c : ct1 * ct2) : key option = {
+    var r, o2;
+
+    r <- None;
+    if (c <> B2V.cs) {
+      if (c.`2 = B2V.c2s) {
+        if (dec1 B2V.sk1 c.`1 <> None) {
+          r <- Some (comb (oget (dec1 B2V.sk1 c.`1)) B2V.ks c);
+        }
+      } else {
+        o2 <@ O.decaps(c.`2);
+        if (dec1 B2V.sk1 c.`1 <> None /\ o2 <> None) {
+          r <- Some (comb (oget (dec1 B2V.sk1 c.`1)) (oget o2) c);
+        }
+      }
+    }
+    return r;
+  }
+}.
+
+module B2 (M : Mode) (A : INDH.Adv_INDCCA) (O : KEM2.Oracles_CCA) = {
+  proc distinguish(pk : pk2, k : key, c : ct2) : bool = {
+    var r1, e1, k0, b';
+
+    r1 <$ kg1;
+    e1 <$ enc1 r1.`1;
+    B2V.sk1 <- r1.`2;
+    B2V.c2s <- c;
+    B2V.cs <- (e1.`2, c);
+    B2V.ks <- k;
+    k0 <@ M.ch(comb e1.`1 k (e1.`2, c));
+    b' <@ A(B2D(O)).distinguish((r1.`1, pk), k0, (e1.`2, c));
+    return b';
+  }
+}.
+
+(* ---------------------------------------------------------------------- *)
+(* The reduction to PRF security, now on the PRF instance with index 2. *)
+module C2V = {
+  var sk1 : sk1
+  var sk2 : sk2
+  var c2s : ct2
+  var cs : ct1 * ct2
+}.
+
+module C2D (O : PRFt.PRF_Oracles) : KEMH.Oracles_CCA = {
+  proc decaps(c : ct1 * ct2) : key option = {
+    var r, y;
+
+    r <- None;
+    if (c <> C2V.cs) {
+      if (c.`2 = C2V.c2s) {
+        if (dec1 C2V.sk1 c.`1 <> None) {
+          y <@ O.f((2, c));
+          r <- Some (Key.(+^) (F (oget (dec1 C2V.sk1 c.`1)) (1, c)) y);
+        }
+      } else {
+        r <- hdec (C2V.sk1, C2V.sk2) c;
+      }
+    }
+    return r;
+  }
+}.
+
+module C2 (M : Mode) (A : INDH.Adv_INDCCA) (O : PRFt.PRF_Oracles) = {
+  proc distinguish() : bool = {
+    var r1, e1, r2, e2, y, k0, b';
+
+    r1 <$ kg1;
+    e1 <$ enc1 r1.`1;
+    r2 <$ kg2;
+    e2 <$ enc2 r2.`1;
+    C2V.sk1 <- r1.`2;
+    C2V.sk2 <- r2.`2;
+    C2V.c2s <- e2.`2;
+    C2V.cs <- (e1.`2, e2.`2);
+    y <@ O.f((2, C2V.cs));
+    k0 <@ M.ch(Key.(+^) (F e1.`1 (1, C2V.cs)) y);
+    b' <@ A(C2D(O)).distinguish((r1.`1, r2.`1), k0, C2V.cs);
+    return b';
+  }
+}.
+
+(* ---------------------------------------------------------------------- *)
+section.
+
+declare module A <: INDH.Adv_INDCCA {
+  -KEMH.O_CCA2_Default, -KEM2.O_CCA2_Default,
+  -B2V, -C2V, -RFt.RF, -PRFF.PRF
+}.
+
+(* The second KEM is perfectly correct. *)
+declare axiom dec2_correct (pk : pk2) (sk : sk2) (s : key) (c : ct2) :
+  (pk, sk) \in kg2 => (s, c) \in enc2 pk => dec2 sk c = Some s.
+
+section Generic.
+
+declare module M <: Mode {
+  -A, -KEMH.O_CCA2_Default, -KEM2.O_CCA2_Default,
+  -B2V, -C2V, -RFt.RF, -PRFF.PRF
+}.
+
+(* With the real second secret, B2 is the hybrid game exactly. *)
+lemma hop_kem2 &m :
+  Pr[HG(M, A).main() @ &m : res]
+  = Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(M, A)).main(false) @ &m : res].
+proof.
+byequiv => //; proc; inline *.
+swap{1} 1 1; swap{1} 6 -1.
+swap{2} 15 -13; swap{2} 16 -9.
+wp.
+call (_:
+  KEMH.O_CCA2_Default.sk{1} = (B2V.sk1{2}, KEM2.O_CCA2_Default.sk{2}) /\
+  KEMH.O_CCA2_Default.c'{1} = B2V.cs{2} /\
+  B2V.c2s{2} = B2V.cs{2}.`2 /\
+  KEM2.O_CCA2_Default.c'{2} = B2V.c2s{2} /\
+  dec2 KEM2.O_CCA2_Default.sk{2} B2V.c2s{2} = Some B2V.ks{2}).
++ proc; inline *; auto => />; smt().
+call (_: true).
+wp; rnd{2}; rnd; wp; rnd; wp; rnd; wp; rnd; auto => />.
+move=> [pk sk] r2_in r1 _ [s c] e2_in *.
+exact (dec2_correct pk sk s c).
+qed.
+
+(* With a uniform second secret, B2 is C2 running against the real PRF. *)
+lemma hop_prf2 &m :
+  Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(M, A)).main(true) @ &m : res]
+  = Pr[PRFt.IND(PRFF.PRF, C2(M, A)).main() @ &m : res].
+proof.
+byequiv => //; proc; inline *.
+swap{2} [4..5] -3.
+wp.
+call (_:
+  B2V.sk1{1} = C2V.sk1{2} /\
+  KEM2.O_CCA2_Default.sk{1} = C2V.sk2{2} /\
+  B2V.c2s{1} = C2V.c2s{2} /\
+  B2V.cs{1} = C2V.cs{2} /\
+  KEM2.O_CCA2_Default.c'{1} = B2V.c2s{1} /\
+  B2V.ks{1} = PRFF.PRF.k{2}).
++ proc; inline *; auto => />; smt().
+call (_: true).
+wp; rnd; rnd; wp; rnd; wp; rnd; wp; rnd; auto => />.
+qed.
+
+end section Generic.
+
+(* Once the second PRF is a random function, the challenge key is a fresh
+   uniform key, for the reason given at hop_rf in HybridFirst.ec. *)
+lemma hop_rf2 &m :
+  Pr[PRFt.IND(RFt.RF, C2(RealKey, A)).main() @ &m : res]
+  = Pr[PRFt.IND(RFt.RF, C2(RandKey, A)).main() @ &m : res].
+proof.
+byequiv => //; proc; inline *.
+rcondt{1} 11; first by auto => />; smt(mem_empty).
+rcondt{2} 11; first by auto => />; smt(mem_empty).
+wp.
+call (_:
+  ={C2V.sk1, C2V.sk2, C2V.c2s, C2V.cs} /\
+  C2V.c2s{1} = C2V.cs{1}.`2 /\
+  forall x, x <> (2, C2V.cs{1}) => RFt.RF.m{1}.[x] = RFt.RF.m{2}.[x]).
++ proc; inline *; sp.
+  if => //.
+  if => //; last by auto.
+  if => //.
+  sp; if; first by move=> /> /#.
+  + by auto => />; smt(get_setE).
+  by auto => />; smt().
+wp.
+rnd (fun r => Key.(+^) (F e1{1}.`1 (1, C2V.cs{1})) r)
+    (fun r => Key.(+^) (F e1{1}.`1 (1, C2V.cs{1})) r).
+wp; rnd{2}; wp; rnd; rnd; rnd; rnd; auto => />.
+move=> r1 _ e1 _ r2 _ e2 _ r0 _; split => [kR _ | _ rL _]; first by rewrite xorK2l.
+by rewrite xorK2l /=; smt(get_setE).
+qed.
+
+(* The target lemma for the second half, with the same shape as
+   hybrid_cca_first. *)
+lemma hybrid_cca_second &m :
+  `|Pr[INDH.IND_CCA_P(H, KEMH.O_CCA2_Default, A).main(false) @ &m : res]
+    - Pr[INDH.IND_CCA_P(H, KEMH.O_CCA2_Default, A).main(true) @ &m : res]|
+  <=
+  `|Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RealKey, A)).main(false) @ &m : res]
+    - Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RealKey, A)).main(true) @ &m : res]|
+  + `|Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RandKey, A)).main(false) @ &m : res]
+    - Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RandKey, A)).main(true) @ &m : res]|
+  + `|Pr[PRFt.IND(PRFF.PRF, C2(RealKey, A)).main() @ &m : res]
+    - Pr[PRFt.IND(RFt.RF, C2(RealKey, A)).main() @ &m : res]|
+  + `|Pr[PRFt.IND(PRFF.PRF, C2(RandKey, A)).main() @ &m : res]
+    - Pr[PRFt.IND(RFt.RF, C2(RandKey, A)).main() @ &m : res]|.
+proof.
+rewrite (Hyb_real A &m) (Hyb_rand A &m) (hop_kem2 RealKey &m) (hop_kem2 RandKey &m).
+rewrite (hop_prf2 RealKey &m) (hop_prf2 RandKey &m).
+have := hop_rf2 &m.
+smt().
+qed.
+
+end section.
+
+print hybrid_cca_second.

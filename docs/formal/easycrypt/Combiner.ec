@@ -30,6 +30,9 @@ lemma dkey_fu : is_full dkey by exact/Key.DWord.dunifin_fu.
 lemma xorK2 (a b : key) : Key.(+^) (Key.(+^) a b) b = a.
 proof. by rewrite -Key.xorwA Key.xorwK Key.xorw0. qed.
 
+lemma xorK2l (a b : key) : Key.(+^) a (Key.(+^) a b) = b.
+proof. by rewrite Key.xorwA Key.xorwK Key.xorwC Key.xorw0. qed.
+
 (* The two component KEMs. A KEM here is three operators: a key generation
    distribution, an encapsulation distribution for each public key, and a
    deterministic decapsulation that may fail. ML-KEM and the hashed ElGamal
@@ -212,3 +215,29 @@ module HG (M : Mode) (A : INDH.Adv_INDCCA) = {
     return b';
   }
 }.
+
+section.
+
+declare module A <: INDH.Adv_INDCCA {-KEMH.O_CCA2_Default}.
+
+(* The library's game with b = false is HG with the real key. *)
+lemma Hyb_real &m :
+  Pr[INDH.IND_CCA_P(H, KEMH.O_CCA2_Default, A).main(false) @ &m : res]
+  = Pr[HG(RealKey, A).main() @ &m : res].
+proof.
+byequiv => //; proc; inline *.
+wp; call (_: ={glob KEMH.O_CCA2_Default}); first by sim.
+wp; rnd{1}; auto => />; exact dkey_ll.
+qed.
+
+(* The library's game with b = true is HG with a fresh key. *)
+lemma Hyb_rand &m :
+  Pr[INDH.IND_CCA_P(H, KEMH.O_CCA2_Default, A).main(true) @ &m : res]
+  = Pr[HG(RandKey, A).main() @ &m : res].
+proof.
+byequiv => //; proc; inline *.
+wp; call (_: ={glob KEMH.O_CCA2_Default}); first by sim.
+wp; rnd; wp; auto.
+qed.
+
+end section.
