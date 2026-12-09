@@ -1,4 +1,5 @@
 import PqSphinxHybrid.Handlers
+import VCVio.EvalDist.Monad.Disagreement.Measure
 
 /-!
 # The hybrid KEM and the fixed-branch IND-CCA experiment
@@ -17,6 +18,8 @@ fixed-bit experiments.
 -/
 
 open OracleSpec OracleComp ENNReal
+
+set_option linter.unusedSectionVars false
 
 namespace PqSphinxHybrid
 
@@ -70,6 +73,27 @@ theorem hop (mx : ProbComp α) (my : ProbComp β) (f : α → β → ProbComp γ
     (g : β → ProbComp γ) (h : ∀ b, (mx >>= fun a => f a b) =ᵈ g b) :
     (mx >>= fun a => my >>= fun b => f a b) =ᵈ my >>= g :=
   (OracleComp.EvalDistEq.bind_bind_swap mx my f).trans (EvalDistEq.bind_right my h)
+
+/-- Two draws nobody reads, the second depending on the first, can be
+dropped. -/
+theorem drop_left₂ (mx : ProbComp α) (my : α → ProbComp γ) {mz mw : ProbComp β}
+    (h : mz =ᵈ mw) : (mx >>= fun a => my a >>= fun _ => mz) =ᵈ mw :=
+  (EvalDistEq.bind_right mx fun a => drop_left (my a) .rfl).trans (drop_left mx h)
+
+open MeasureTheory in
+/-- **Identical until bad.** Two experiments that share a first stage and
+continue identically unless the first stage's output is bad are within the
+probability of a bad output of one another. -/
+theorem boolDist_bind_le_of_disagree (mx : ProbComp α) (f g : α → ProbComp Bool)
+    (bad : α → Prop) {ε : ℝ≥0∞} (hbad : Pr{let x ← mx}[bad x] ≤ ε)
+    (h : ∀ x, ¬ bad x → f x = g x) :
+    𝒟[mx >>= f].boolDist 𝒟[mx >>= g] ≤ ε := by
+  refine Measure.boolDist_le_of_apply_le _ _ fun b => ?_
+  rw [← prEvent_eq_evalDist_singleton, ← prEvent_eq_evalDist_singleton]
+  have := prEvent_bind_le_add_of_disagree (mx := mx) (my := f) (oc := g)
+    (q := fun y => y = b) (D := bad) (ε₂ := 0) hbad
+    (fun x _ hx => by rw [h x hx, add_zero])
+  simpa using this
 
 end sampling
 

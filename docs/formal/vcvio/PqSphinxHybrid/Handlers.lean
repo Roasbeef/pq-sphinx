@@ -18,6 +18,8 @@ handler. Every game equality in this development starts with it.
 
 open OracleSpec OracleComp
 
+set_option linter.unusedSectionVars false
+
 namespace PqSphinxHybrid
 
 variable {ι : Type} {X : OracleSpec ι} {C R α : Type}

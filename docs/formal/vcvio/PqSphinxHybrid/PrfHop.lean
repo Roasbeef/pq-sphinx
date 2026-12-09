@@ -1,6 +1,20 @@
 import PqSphinxHybrid.KemHop
 
+/-!
+# The PRF step for the first half
+
+With the first secret uniform and used only as the key of `F`, the experiment
+`gameB ... false` is the real PRF experiment against the explicit
+distinguisher `advD` (`real_evalDistEq`). In the ideal experiment the secret
+handed to the adversary is masked by the random function's value at the
+challenge input, a point the oracle never queries again because the input
+encoding is injective and the challenge is refused. That makes the ideal
+experiment independent of the hidden bit (`ideal_evalDistEq`).
+-/
+
 open OracleSpec OracleComp ENNReal PRFScheme
+
+set_option linter.unusedSectionVars false
 
 namespace PqSphinxHybrid
 

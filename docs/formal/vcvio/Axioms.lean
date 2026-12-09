@@ -1,9 +1,10 @@
 import PqSphinxHybrid
 
 /-!
-Prints the axioms each headline theorem depends on. `make vcvio` runs this
-after the build. A `sorry` anywhere beneath a theorem would show here as
-`sorryAx`.
+Prints the axioms each headline theorem depends on. `make vcvio` runs it.
 -/
 
 #print axioms PqSphinxHybrid.hybrid_ind_cca_left
+#print axioms PqSphinxHybrid.hybrid_ind_cca_right
+#print axioms PqSphinxHybrid.splitKey_ind_cca_left
+#print axioms PqSphinxHybrid.splitKey_ind_cca_right
