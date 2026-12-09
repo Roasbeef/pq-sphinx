@@ -1,8 +1,8 @@
 ---
 title: Route blinding with a KEM
 type: concept
-updated: 2026-12-05
-sources: [docs/raw/2026-12-05-bolt4-route-blinding.md, docs/spec/pq-onion-routing.md, params.go, kem/kem.go, cmd/onionsize/main.go]
+updated: 2026-12-08
+sources: [docs/raw/2026-12-05-bolt4-route-blinding.md, docs/spec/pq-onion-routing.md, params.go, kem/kem.go, cmd/onionsize/main.go, docs/formal/proverif/blinding/README.md]
 ---
 
 # Route blinding with a KEM
@@ -282,8 +282,19 @@ question for the owner and not a recommendation.
   `pc_0` to the sender, and the introduction node is public anyway.
 - Failure handling inside a blinded path is assumed to carry over, since
   BOLT 4 replaces those failures at the introduction node. Not checked.
-- The formal models cover none of this. The
-  [ProVerif model](../../formal/proverif/README.md) has no blinded hops.
+- Construction A, as ADR-005 chose it, is modelled symbolically in
+  [ProVerif](../../formal/proverif/blinding/README.md), on a path with one
+  blinded hop between the introduction node and the recipient. Payload
+  secrecy, secrecy of the delegated keys, integrity of the encrypted
+  recipient data and identity hiding of the blinded hop all come out true
+  with ideal primitives, and a recipient can read the layers of its own
+  path's hops, as argued above. The identity hiding result assumes the
+  introduction node's outgoing link is unobserved. The model found that a
+  specification should make a node treat a path ciphertext beside the
+  onion differently from one inside its payload. Lengths, real KEM
+  anonymity, the hybrid `DeriveKeyPair`, fallback to the node key and
+  failure messages are outside it, as its README lists. Constructions B
+  and C are not modelled.
 - Onion messages are not implemented here, and they are where published
   paths matter most. The weakness of B and C was argued from BOLT 4's
   description of them, not from an implementation.

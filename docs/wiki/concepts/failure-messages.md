@@ -1,8 +1,8 @@
 ---
 title: Failure messages
 type: concept
-updated: 2026-12-05
-sources: [failure.go, failure_test.go, crypto.go, testdata/bolt4-failure.json, docs/raw/2026-12-05-delving-pq-lightning-bolt4-section.md]
+updated: 2026-12-08
+sources: [failure.go, failure_test.go, crypto.go, testdata/bolt4-failure.json, docs/raw/2026-12-05-delving-pq-lightning-bolt4-section.md, docs/formal/lean/README.md]
 ---
 
 # Failure messages
@@ -114,6 +114,16 @@ and a packet of 35 bytes.
 `0xffff` in a short packet, authenticates it as the middle hop of three
 would, and checks that `DecryptError` returns that hop's index with
 `ErrFailureSize` and a nil message.
+
+The path is also modelled in Lean ([the failure message](../../formal/lean/README.md#the-failure-message)).
+Five theorems are proven over abstract streams and MACs: the round trip at
+any position on a route of any length, and what the origin can be made to
+conclude when a hop corrupts the return path, under the named hypothesis
+that no hop closer to the origin finds its own valid HMAC. The model is
+checked against `DecryptError` on 32 generated failure packets, BOLT 4's
+vector among them. Writing it confirmed the point above about `pad_len`: a
+body whose `pad_len` claims more padding than follows is accepted, in the
+model and in Go.
 
 ## What is not here
 

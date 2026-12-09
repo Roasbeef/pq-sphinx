@@ -137,12 +137,20 @@ What that doesn't give you:
   of two and three hops. Since then the hybrid combiner is proven IND-CCA
   if either half is, in EasyCrypt and in Lean over VCV-io, for classical
   adversaries and a single challenge, and parts of the Go code are proven
-  against the Lean model with Goose. None of this says the scheme is secure.
+  against the Lean model with Goose. A second round added, all as checked
+  models with stated limits: `Process` proven against the Lean model under
+  named contracts, the failure path modelled in Lean with attribution
+  proven, the combiner result carried to many challenges under one key and
+  a bound on integrity and payload secrecy for one honest hop in EasyCrypt,
+  and route blinding modelled in ProVerif. None of this says the scheme is
+  secure.
 - No independent implementation has consumed `testdata/vectors.json`.
 - The secp256k1 and secp384k1 Diffie-Hellman paths are not constant time;
   the P-521 one uses the standard library's `crypto/ecdh`, whose backend
   states that it is, which is not measured here. Secrets aren't zeroized.
 - No route blinding, onion messages, trampoline, or attributable failures.
+  Route blinding is chosen (ADR-005) and modelled symbolically, but not
+  specified or implemented.
 - secp384k1 is experimental and has had no outside review.
 
 ## Documents

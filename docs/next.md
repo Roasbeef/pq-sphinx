@@ -5,7 +5,10 @@ Written 2026-12-05 against `main` at `8772a50`, and brought current on
 after that, in `a84b82a` and `4c390a4`. `git status` is the check, do not
 assume. The P-521
 claims were checked on 2026-12-07; the rest were checked on 2026-12-05 and
-not re-baselined. Re-baseline them, do not carry them forward.
+not re-baselined. Re-baseline them, do not carry them forward. The formal
+work of 2026-12-08, in two rounds, is recorded below; the second round was
+merged on the local branch `fv2-round` and its claims come from the four
+READMEs it touched.
 
 ## Where it is
 
@@ -57,15 +60,44 @@ that `make check` does not run. [formal/goose/](formal/goose/README.md)
 `generateFiller` against the Lean model with Goose and Perennial. The codec
 has no hypotheses beyond the package's proved initialized state, and
 `generateFiller` holds under two named contracts, for `deriveKey` and
-`keystream`. `Process` is next; it first needs the `kem`, `chacha20` and
-root type definitions translated, so that the generated struct instances
-are not `sorry`. [formal/easycrypt/](formal/easycrypt/README.md) (`make
+`keystream`. In the second round `Process` was proved against the model's
+`peel` on every path (`wpProcess`), under six contracts (key derivation,
+the stateful stream, the packet HMAC, `hmac.Equal`, the `kem.Scheme`
+methods, `Params.Validate`), a hypothesis that `==` on `[32]byte` is
+equality, and `hbound`, that the routing info plus the ciphertext is below
+`2^62`. A proved triple excludes a panic, so under those hypotheses
+`Process` reads and writes no slice out of bounds. `NewPacketSpec` states
+the `NewPacket` triple and is not proved. [formal/easycrypt/](formal/easycrypt/README.md) (`make
 easycrypt`) and [formal/vcvio/](formal/vcvio/README.md) (`make vcvio`)
 each prove P9 for classical adversaries in the single-challenge game: the
 hybrid is IND-CCA if either half is, given that HMAC keyed by that half's
 secret is a PRF. The VCV-io project needs Mathlib, about 7.6 GB under
-`.lake`. Open on P9: many challenges per node key, the Diffie-Hellman KEM's
-own IND-CCA security, and quantum adversaries.
+`.lake`. In the second round EasyCrypt added `mc_from_single`, which
+carries any KEM's single-challenge IND-CCA advantage to `q` challenges
+under one key at a factor of `q`, with the hybrid instances
+`hybrid_mc_first`, `hybrid_mc_second` and their `_delta` forms, and a model
+of one hop with one honest packet, in which `hop_integrity` and
+`hop_secrecy` bound integrity and payload secrecy by the KEM, key
+derivation, MAC and stream advantages. `make easycrypt` checked all nine
+files in 17.57 seconds on the merged tree. Open on P9: the adaptive multi-challenge game, a
+multi-user notion, the Diffie-Hellman KEM's own IND-CCA security, and
+quantum adversaries.
+
+The failure path is modelled in Lean (`Failure.lean`): five theorems give
+the round trip at any position and what a corrupting hop can make the
+origin conclude, under the named hypothesis `NoTag` that no hop closer to
+the origin finds its own valid HMAC. The model agrees with `DecryptError`
+on 32 generated cases, BOLT 4's vector among them. `make lean` builds it.
+See [the failure message](formal/lean/README.md#the-failure-message).
+
+Route blinding by a delegated key (ADR-005, construction A) is modelled in
+ProVerif in [formal/proverif/blinding/](formal/proverif/blinding/README.md)
+(`make proverif-blinding`, 13 jobs, 455 seconds when its author ran it).
+Payload secrecy, delegated key secrecy, integrity of the encrypted
+recipient data and identity hiding of the blinded hop come out true under
+both KEM libraries; a recipient can read the layers of its own path's hops;
+three broken derivations and the leaky KEM fail where they should. It
+found no problem with construction A.
 
 Step 2 is done too: a ProVerif model of the header as a protocol, in which
 integrity (P4), payload secrecy (P5), replay safety (P8) and failure
@@ -131,6 +163,12 @@ What exists beyond the code:
 - [formal/proverif/](formal/proverif/README.md): the ProVerif model, its
   queries, and the expected results `make proverif` checks against.
 - [formal/tamarin/](formal/tamarin/README.md): the tagging model with XOR.
+- [formal/goose/](formal/goose/README.md) (`make goose`),
+  [formal/easycrypt/](formal/easycrypt/README.md) (`make easycrypt`),
+  [formal/vcvio/](formal/vcvio/README.md) (`make vcvio`) and
+  [formal/proverif/blinding/](formal/proverif/blinding/README.md) (`make
+  proverif-blinding`): the program proofs, the game-based proofs and the
+  route blinding model. None of these targets is part of `make check`.
 - [adr/](adr/README.md): seven decisions.
 - [index.md](index.md) and `wiki/`: the knowledge base, maintained under the
   rules in `AGENTS.md`.
@@ -203,6 +241,44 @@ These are the owner's calls. Nothing in the code presumes an answer.
   go-ahead is needed first. Nobody has checked whether it is known.
 - **The duplicate stdlib block in `TestGenericMatchesMLKEM`**, which
   `TestMLKEMMatchesStdlib` now covers. Removing a test is the owner's call.
+
+## Open from the second formal round
+
+Found or stated by the work merged on 2026-12-08. None of it changed code.
+
+- **`Params.Validate` accepts a `RoutingInfoSize` near `math.MaxInt64`**
+  ([issue 11](https://github.com/Roasbeef/pq-sphinx/issues/11)). The packet
+  size sum wraps negative in Go `int` arithmetic and the check passes; a
+  scratch test measured `PacketSize()` at -9223372036854775048 with
+  `Validate()` returning nil. `Process` then rejects every packet at its
+  size check, and `NewPacket` would call `make` with that size. The
+  parameters come from the caller, not the wire. The Goose proof of
+  `Process` carries the hypothesis `hbound` because of it. The code was not
+  changed.
+- **`DecryptError` never reads the pad length field.** A failure body whose
+  `pad_len` claims more padding than follows is accepted, in the Lean model
+  and in Go by the generated cases. Whether that should be checked is open.
+- **The EasyCrypt assumptions differ between results.** The hop lemmas take
+  the key derivation, `HMAC(key = label, message = ss)`, as a PRF keyed
+  through its message input, which is a different assumption from the
+  combiner's HMAC keyed through its key input. The `_delta` forms of the
+  multi-challenge lemmas need both encapsulation distributions lossless,
+  which the Go DHKEM's `Encapsulate` is not, since it rejects some seeds.
+  The multi-challenge game hands the adversary every challenge at once; the
+  adaptive game is not proven, and the difference was not bounded.
+- **Route blinding, from the ProVerif model.** The specification should make
+  a node treat a path ciphertext that arrives beside the onion differently
+  from one inside its payload. In the broken variant that derives the
+  delegated key from the path ciphertext, the model found a trace that
+  feeds `pc_0` to the introduction node as a blinded hop's path ciphertext.
+  As specified that needs `dsk(ss_0)`, and the path never publishes
+  `pk(dsk(ss_0))`; a specification should keep it that way or make the
+  distinction explicit. The identity hiding equivalence assumes the
+  introduction node's outgoing link is unobserved; whoever watches that link
+  sees which node receives the packet, in BOLT 4 as here.
+- **Goose: `NewPacket` is specified, not proven.** `NewPacketSpec` is a
+  `Prop` that no theorem proves or assumes. Proving it needs contracts for
+  `kem.Encapsulate` and `io.ReadFull` and a translation of `NewPacket`.
 
 ## In flight
 
@@ -288,7 +364,12 @@ that already exist and changes no decision, so it ranks below these.
    toolchains installed here. Its README says it has a crash semantics and
    a crash adequacy theorem but no crash program logic yet, which bears on
    the replay-log item below. All of this is from the README as read on
-   2026-12-05.
+   2026-12-05. Done since, on 2026-12-08: the codec, `frameSize`,
+   `xorBytes`, `generateFiller` and `Process` are proved in
+   [formal/goose/](formal/goose/README.md). Its own next steps, in order:
+   translate `Params.Validate` and settle issue 11, remove the array
+   equality hypothesis, prove `NewPacketSpec` (which with `wpProcess` would
+   give P1 for the Go code), then `Router.Process` and the replay log.
 4. **Benchmarks.** Done on 2026-12-05:
    [wiki/implementation/benchmarks.md](wiki/implementation/benchmarks.md),
    with the verbatim output in `docs/raw/`. `make bench` runs them. Two
@@ -320,7 +401,9 @@ that already exist and changes no decision, so it ranks below these.
    for this item: draft spec text for the blinded path encoding and the two
    fields that carry a path ciphertext, then a ProVerif variant with a
    blinded hop, since the claim that the recipient knowing a hop's derived
-   key is harmless is so far only an argument.
+   key is harmless is so far only an argument. The ProVerif model is done
+   (see above); the spec text is still to write, and it should take up the
+   model's point about path ciphertexts beside and inside the onion.
 6. **Suite registry.** Once the owner picks: version bytes in the spec, a
    `Suite` table in the code, vectors regenerated.
 7. **Unlinkability in ProVerif and Tamarin.** Done on 2026-12-05; the

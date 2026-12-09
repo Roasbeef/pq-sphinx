@@ -498,3 +498,38 @@ page, the plan, the handoff, the hybrid KEMs page, the index and the
 README. `make check`, `make lean`, `make goose`, `make easycrypt` and `make
 vcvio` all exit 0 on the merged tree. The Giacon, Heuer and Poettering
 paper could not be fetched and is still not ingested.
+
+## [2026-12-08] change | Second formal round: Process, the failure path, many challenges, one hop, route blinding
+
+Four branches merged into `fv2-round`, each in its own directory. Goose
+(`fv2-goose2`) now proves `Process` against the model's `peel` on every
+path, under six named contracts, an array equality hypothesis and `hbound`,
+and states the `NewPacket` triple without proving it. The Lean library
+(`fv2-failure`) models the failure path in `Failure.lean`, proves five
+attribution theorems under the named hypothesis `NoTag`, and checks the
+model against `DecryptError` on 32 generated cases, BOLT 4's vector among
+them. EasyCrypt (`fv2-reduction`) adds `mc_from_single` and the hybrid
+multi-challenge lemmas, and `hop_integrity` and `hop_secrecy` for one honest
+hop, with hybrid instances and negative controls. ProVerif (`fv2-blinding`)
+models construction A of ADR-005 in `formal/proverif/blinding/`, with the
+new target `make proverif-blinding`; no query found a problem with the
+construction.
+
+Findings recorded in the handoff: `Params.Validate` accepts a
+`RoutingInfoSize` near `math.MaxInt64` (issue 11, code not changed);
+`DecryptError` never reads the pad length field; the hop lemmas assume HMAC
+is a PRF keyed through its message input, unlike the combiner; the
+multi-challenge `_delta` forms need lossless encapsulation, which the Go
+DHKEM lacks, and the multi-challenge game is not adaptive; a specification
+of route blinding should make a node treat a path ciphertext beside the
+onion differently from one inside its payload, and the identity hiding
+result assumes the introduction node's outgoing link is unobserved.
+
+Updated: the summary page for all four repositories' second round (the
+sibling rows copied from their READMEs, not rerun), the plan, the handoff,
+the index, the README, the ProVerif README, and the route blinding,
+failure messages, hybrid KEMs and security properties pages. ADR-005 gained
+a dated addendum that links the model; its decision is unchanged. `make
+check`, `make lean` and `make easycrypt` exit 0 on the merged tree. `make
+goose`, `make vcvio` and `make proverif-blinding` were not rerun here, since
+no merge touched their files in a conflicting way.

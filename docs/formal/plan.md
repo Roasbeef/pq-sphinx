@@ -11,6 +11,12 @@ checked for classical adversaries in [EasyCrypt](easycrypt/README.md) and in
 [Lean over VCV-io](vcvio/README.md); the reduction for P5 and P6 is plan
 only, as is step 5. Parts of the Go code are proven against the Lean model
 with Goose and Perennial; see [the Goose project](goose/README.md).
+Since the second round of work on 2026-12-08: `Process` is proven against
+the model's `peel` under named contracts; the failure path is modelled in
+Lean with attribution proven (P10 over a model); EasyCrypt carries P9 to
+many challenges under one key and bounds integrity and payload secrecy for
+one honest hop; and route blinding (ADR-005) is modelled in
+[ProVerif](proverif/blinding/README.md).
 A one-page summary across this repository and its siblings is in
 [the wiki](../wiki/formal-verification.md).
 Neither result is a proof that the scheme is secure. Lean 4,
@@ -364,6 +370,23 @@ crash adequacy theorem but no crash program logic yet, which bears on step 5
 and the replay log under crashes. All of this is as read from the README on
 2026-12-05, not tested.
 
+**Result (2026-12-08).** The route works. [goose/](goose/README.md) proves
+the BigSize codec, `frameSize`, `xorBytes`, `generateFiller` and `Process`
+of the Go code against the model's definitions, `Process` against `peel` on
+every path. `Process` holds under six contracts for the untranslated
+primitives and the KEM interface, a hypothesis that `==` on a 32-byte array
+is equality, and two hypotheses on the parameters. One of those, that the
+routing info plus the ciphertext stays below `2^62`, exists because
+`Params.Validate` does not bound it
+([issue 11](https://github.com/Roasbeef/pq-sphinx/issues/11)). The
+`NewPacket` triple is stated and not proved.
+
+The failure path is modelled in the same library: `lean/PqSphinx/Failure.lean`
+proves the round trip of a failure message and what the origin can be made
+to conclude under corruption, and the model is checked against
+`DecryptError` on 32 generated cases. See
+[the failure message](lean/README.md#the-failure-message).
+
 ### 2. ProVerif: the header as a protocol (P4, P5, P8, P10)
 
 Model the KEM as `decaps(sk, encaps(pk(sk), r)) = ss(pk(sk), r)`, with
@@ -497,6 +520,24 @@ last question is about HMAC-SHA256 as a PRF against a quantum adversary
 making classical queries, which is argued in the EasyCrypt README and not
 checked. The paper could not be fetched and its proof was not compared.
 
+**Second round (2026-12-08).** Two more pieces are proven in EasyCrypt; see
+[easycrypt/](easycrypt/README.md). `mc_from_single` shows, for any KEM,
+that the advantage against `q` challenges under one key pair equals `q`
+times one reduction's single-challenge advantage, and `hybrid_mc_first`,
+`hybrid_mc_second` and their `_delta` forms apply it to the hybrid. The
+game hands the adversary all `q` challenges at once; the adaptive game,
+where challenges arrive between decapsulation queries, is not proven. The
+`_delta` forms need both encapsulation distributions lossless, which the Go
+DHKEM's `Encapsulate` is not. There is still no multi-user notion. The
+second piece is a first step toward P4 and P5: for one hop and one honest
+packet, `hop_integrity` and `hop_secrecy` bound integrity and payload
+secrecy by the advantages against the KEM, the key derivation as a PRF, the
+MAC and the stream as a PRG, with hybrid instances in `HopHybrid.ec`. The
+key derivation assumption is HMAC keyed through its message input, which
+differs from the combiner's assumption of HMAC keyed through its key input.
+The hop model has one hop, one honest packet, no replay log and no
+unlinkability, so it is not the reduction for P5 and P6 described below.
+
 The Kaiburr authors proved their decryption-failure bounds in EasyCrypt,
 adapting an existing framework for ML-KEM. If Kaiburr becomes a suite, that
 is the ecosystem to stay compatible with.
@@ -545,7 +586,9 @@ P12. None of these says anything about an adversary.
   prove them against the step 1 model? That would replace the question of
   extracting the model from the Go code. Step 1 wrote it by hand, so a change
   to `packet.go` or `process.go` can leave it stale, and only the vector
-  check would notice.
+  check would notice. Answered for `generateFiller` and `Process` on
+  2026-12-08, under named contracts; see [goose/](goose/README.md).
+  `NewPacket` is stated and not proven.
 - Is the split-key PRF combiner with HMAC proven in the QROM, or only
   classically? If only classically, is an X-Wing-style hash combiner the
   better choice?

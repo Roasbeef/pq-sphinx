@@ -1,8 +1,8 @@
 ---
 title: Security properties
 type: concept
-updated: 2026-12-07
-sources: [docs/formal/lean/README.md, docs/formal/proverif/README.md, packet.go, process.go, failure.go, kem/kem.go, kem/hybrid.go, kem/dhkem.go, packet_test.go, failure_test.go, kem/kem_test.go, docs/raw/2026-12-05-eprint-papers.md, docs/raw/2026-12-05-owner-direction.md]
+updated: 2026-12-08
+sources: [docs/formal/lean/README.md, docs/formal/proverif/README.md, docs/formal/easycrypt/README.md, packet.go, process.go, failure.go, kem/kem.go, kem/hybrid.go, kem/dhkem.go, packet_test.go, failure_test.go, kem/kem_test.go, docs/raw/2026-12-05-eprint-papers.md, docs/raw/2026-12-05-owner-direction.md]
 ---
 
 # Security properties
@@ -38,15 +38,15 @@ the ways listed on the [KEM Sphinx](kem-sphinx.md) page.
 | Property | Meaning | Status |
 |---|---|---|
 | Correctness | Every hop of an honestly built packet recovers its payload, and only the last is told it is final | Tested. Proven in Lean over a model |
-| Integrity | A hop releases no routing data from a modified packet | Tested for single-bit changes, argued in general. Checked symbolically in ProVerif over a model with ideal primitives |
+| Integrity | A hop releases no routing data from a modified packet | Tested for single-bit changes, argued in general. Checked symbolically in ProVerif over a model with ideal primitives. For one hop and one honest packet, bounded in EasyCrypt for classical adversaries by the KEM, key derivation and MAC advantages ([one honest hop](../../formal/easycrypt/README.md#one-honest-hop)) |
 | Context binding | A packet is rejected under different associated data, at a different hop, or relabelled as another version | Tested. The associated-data case is checked symbolically in ProVerif over a model with ideal primitives |
 | Replay detection | A hop can recognize a packet it has processed | Tested, given a correct log. Checked symbolically in ProVerif over a model with ideal primitives, with the log as an assumption |
 | Link unlinkability | An observer of two links cannot match an incoming packet to an outgoing one by content | Argued. One weak test |
 | Route-length hiding | A hop learns nothing about its position or the route length beyond what BOLT 4 leaks | Argued. One test of the padding |
-| Confidentiality of payloads | Only the addressed hop reads its payload | Argued. Checked symbolically in ProVerif over a model with ideal primitives |
+| Confidentiality of payloads | Only the addressed hop reads its payload | Argued. Checked symbolically in ProVerif over a model with ideal primitives. For one hop and one honest packet, bounded in EasyCrypt for classical adversaries by the KEM, key derivation and stream advantages |
 | Post-quantum security | The above hold against a quantum attacker | Argued, conditional on the KEM |
-| Hybrid robustness | A hybrid holds if either half does | Cited, not checked |
-| Failure attribution | The sender identifies the failing hop, and intermediate hops cannot | Correctness tested, including against BOLT 4's vector. Checked symbolically in ProVerif over a model with ideal primitives. Privacy argued |
+| Hybrid robustness | A hybrid holds if either half does | Machine checked for classical adversaries over a model of the combiner, in EasyCrypt and in Lean over VCV-io, assuming the halves' own IND-CCA security and HMAC as a PRF ([hybrid KEMs](hybrid-kems.md)) |
+| Failure attribution | The sender identifies the failing hop, and intermediate hops cannot | Correctness tested, including against BOLT 4's vector. Checked symbolically in ProVerif over a model with ideal primitives. Proven in Lean over a model of the failure path: an honest failure is attributed to its hop, and a corrupting hop can shift blame only to itself or farther from the origin, assuming no forgery of a closer hop's HMAC ([Lean model](../../formal/lean/README.md#the-failure-message)). Privacy argued |
 
 The ProVerif model has limits, as its README states them. It has one honest
 hop and routes of one to three hops, and the adversary holds every other key.

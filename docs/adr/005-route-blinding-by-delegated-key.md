@@ -64,6 +64,12 @@ uses its onion key for both with distinct labels.
 Whether a second, cheaper mechanism for a path given to a single payer
 (the note's construction C) is worth specifying beside this one.
 
+## Addendum, 2026-12-08
+
+The construction is now modelled symbolically, with ideal primitives, in
+[the ProVerif blinding model](../formal/proverif/blinding/README.md). The
+decision above is unchanged.
+
 ## Considered and not done
 
 **A delegated seed (construction B).** The path carries a seed in place of
