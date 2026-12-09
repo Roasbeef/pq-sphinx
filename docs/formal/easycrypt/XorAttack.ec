@@ -1,11 +1,16 @@
-(* Negative control: a combiner that leaves the ciphertext out is broken.
+(* Negative control: a combiner where the secure half's PRF does not see
+   the other half's ciphertext is broken.
 
-   The hybrid here is H with its combiner replaced by p1(ss1) XOR p2(ss2)
-   for arbitrary functions p1 and p2 of one secret each. With both the
-   identity it is the plain XOR combiner; with p1 = F(., (1, c0)) and
-   p2 = F(., (2, c0)) for a fixed c0 it is the Go combiner with the
-   ciphertext taken out of the PRF input. Either way, neither half's
-   output depends on the other half's ciphertext.
+   The hybrid here is H with its combiner replaced by
+   p1(ss1, ct1) XOR p2(ss2, ct2), for arbitrary functions p1 and p2 of one
+   secret and that half's own ciphertext. Three combiners are instances:
+   plain ss1 XOR ss2 (both ignore everything but the secret), the Go
+   combiner with the ciphertext taken out of the PRF input
+   (p_i = F(., (i, c0)) for a fixed c0), and each PRF seeing only its own
+   half's ciphertext (p_i(s, c) = F(s, (i, c)) up to encoding). In none of
+   them does the first half's output depend on the second ciphertext, which
+   is what in1_sep in HybridFirst.ec asks for; own_in1_not_sep in
+   Combiner.ec shows the own-ciphertext input fails it.
 
    The lemma xor_attack exhibits an adversary that wins the IND-CCA game of
    that hybrid with advantage 1 - 2^-256 whenever the second KEM is broken
@@ -13,22 +18,24 @@
    whatever the first KEM is, so the first KEM may be IND-CCA secure. The
    adversary asks to decapsulate the challenge with only its second half
    changed. The oracle must answer, since that is a different ciphertext,
-   and the answer reveals p1 of the first secret. In the proof of
+   and the answer reveals p1 of the first secret and the first ciphertext,
+   which is the first term of the challenge key. In the proof of
    HybridFirst.ec this is the query that the last hop handles: there the
-   changed ciphertext is in the PRF input, so the answer is the random
-   function at a fresh point and says nothing about the challenge. *)
+   changed ciphertext is in the first PRF's input, so the answer is the
+   random function at a fresh point and says nothing about the challenge. *)
 
 require import AllCore Distr DBool FMap.
 require import Combiner.
 
-op p1 : key -> key.
-op p2 : key -> key.
+op p1 : key -> ct1 -> key.
+op p2 : key -> ct2 -> key.
 
-op xcomb (s1 s2 : key) : key = Key.(+^) (p1 s1) (p2 s2).
+op xcomb (s1 s2 : key) (c : ct1 * ct2) : key =
+  Key.(+^) (p1 s1 c.`1) (p2 s2 c.`2).
 
 op xdec (sk : sk1 * sk2) (c : ct1 * ct2) : key option =
   if dec1 sk.`1 c.`1 = None \/ dec2 sk.`2 c.`2 = None then None
-  else Some (xcomb (oget (dec1 sk.`1 c.`1)) (oget (dec2 sk.`2 c.`2))).
+  else Some (xcomb (oget (dec1 sk.`1 c.`1)) (oget (dec2 sk.`2 c.`2)) c).
 
 module HX : KEMH.Scheme = {
   proc keygen() : (pk1 * pk2) * (sk1 * sk2) = {
@@ -44,7 +51,7 @@ module HX : KEMH.Scheme = {
 
     e1 <$ enc1 pk.`1;
     e2 <$ enc2 pk.`2;
-    return (xcomb e1.`1 e2.`1, (e1.`2, e2.`2));
+    return (xcomb e1.`1 e2.`1 (e1.`2, e2.`2), (e1.`2, e2.`2));
   }
 
   proc decaps(sk : sk1 * sk2, c : ct1 * ct2) : key option = {
@@ -63,8 +70,8 @@ module Atk (O : KEMH.Oracles_CCA) = {
     var o, t;
 
     o <@ O.decaps((c.`1, flip c.`2));
-    t <- Key.(+^) (oget o) (p2 (g (flip c.`2)));
-    return k <> Key.(+^) t (p2 (g c.`2));
+    t <- Key.(+^) (oget o) (p2 (g (flip c.`2)) (flip c.`2));
+    return k <> Key.(+^) t (p2 (g c.`2) c.`2);
   }
 }.
 
@@ -118,10 +125,12 @@ byphoare (_: b ==> res) => //.
 proc; inline *.
 rcondt 18; first by auto => />; smt(flip_ne).
 seq 7 : (b /\ dec1 r1.`2 e1.`2 = Some e1.`1 /\ e2.`1 = g e2.`2 /\
-         sk = (r1.`2, r2.`2) /\ c = (e1.`2, e2.`2) /\ k = xcomb e1.`1 e2.`1)
+         sk = (r1.`2, r2.`2) /\ c = (e1.`2, e2.`2) /\
+         k = xcomb e1.`1 e2.`1 (e1.`2, e2.`2))
         1%r (1%r - 1%r / (2 ^ 256)%r) 0%r 0%r => //.
 + conseq (: _ ==> true) (: b ==> b /\ dec1 r1.`2 e1.`2 = Some e1.`1 /\ e2.`1 = g e2.`2 /\
-         sk = (r1.`2, r2.`2) /\ c = (e1.`2, e2.`2) /\ k = xcomb e1.`1 e2.`1) => //.
+         sk = (r1.`2, r2.`2) /\ c = (e1.`2, e2.`2) /\
+         k = xcomb e1.`1 e2.`1 (e1.`2, e2.`2)) => //.
   + auto => /> &hr hb [pk1 sk1] r1_in [pk2 sk2] r2_in [s1 c1] e1_in [s2 c2] e2_in /=.
     by rewrite (dec1_correct pk1 sk1 s1 c1) // (enc2_pub pk2 s2 c2).
   by auto => />; smt(kg1_ll kg2_ll enc1_ll enc2_ll).

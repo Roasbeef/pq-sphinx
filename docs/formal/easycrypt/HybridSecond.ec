@@ -9,7 +9,7 @@
      PRF random game, C2(RealKey)    = PRF random game, C2(RandKey)      (hop_rf2)
 
    The hybrid is not symmetric in its halves: the first half's secret keys
-   the PRF with index 1 and is XORed on the left. So this is a second proof
+   the PRF on in1 and is XORed on the left. So this is a second proof
    rather than an instance of the first; it is written out in full so that
    each statement is about the hybrid exactly as defined in Combiner.ec.
 
@@ -72,7 +72,7 @@ module B2 (M : Mode) (A : INDH.Adv_INDCCA) (O : KEM2.Oracles_CCA) = {
 }.
 
 (* ---------------------------------------------------------------------- *)
-(* The reduction to PRF security, now on the PRF instance with index 2. *)
+(* The reduction to PRF security, now on the second half's PRF call. *)
 module C2V = {
   var sk1 : sk1
   var sk2 : sk2
