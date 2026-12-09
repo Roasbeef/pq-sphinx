@@ -2,7 +2,7 @@
 title: Hybrid KEMs
 type: concept
 updated: 2026-12-08
-sources: [docs/formal/lean/PqSphinx/Kem.lean, kem/hybrid.go, kem/dhkem.go, kem/kem_test.go, docs/raw/2026-12-05-eprint-papers.md]
+sources: [docs/formal/lean/PqSphinx/Kem.lean, docs/formal/easycrypt/README.md, kem/hybrid.go, kem/dhkem.go, kem/kem_test.go, docs/raw/2026-12-05-eprint-papers.md]
 ---
 
 # Hybrid KEMs
@@ -98,6 +98,14 @@ attack. Neither proof uses the index byte or the label, but both models give
 the halves independent keys, so they say nothing about related or reused
 keys. The proofs are about a model of the combiner and assume the halves'
 own security. The paper's own proof has not been compared with them.
+
+The EasyCrypt development also carries the result to `q` challenges under
+one key pair ([many challenges](../../formal/easycrypt/README.md#many-challenges)),
+at a factor of `q` in the bound. That game hands the adversary all `q`
+challenges at once; the adaptive game is not proven. The `_delta` forms of
+the multi-challenge lemmas assume both encapsulation distributions are
+lossless, which the Go DHKEM's `Encapsulate` is not, since it rejects some
+seeds.
 
 ## Nesting
 

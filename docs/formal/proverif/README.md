@@ -188,3 +188,14 @@ the same directory, with their own primitives, runner and expected results.
 to two gaps listed above: the HMAC's coverage of the ciphertext, and a
 broken variant for P5 that terminates. The files above are unchanged by
 that work, and `run.sh` checks the same six variants it did.
+
+## Route blinding
+
+Construction A of ADR-005, the delegated KEM key, is modelled in
+[blinding/](blinding/README.md), with payload secrecy, secrecy of the
+delegated keys, integrity of the encrypted recipient data, what a recipient
+can read on its own path, and identity hiding of the blinded hop as an
+equivalence. It loads this directory's KEM libraries unchanged and has its
+own primitives, runner and expected results. `make proverif-blinding` runs
+its 13 jobs in about eight minutes; neither `make check` nor `make
+proverif` runs it.

@@ -1,0 +1,3 @@
+RESULT not attacker(plBc[]) is false.
+RESULT not attacker(plRc[]) is false.
+RESULT not attacker(plXc[]) is false.

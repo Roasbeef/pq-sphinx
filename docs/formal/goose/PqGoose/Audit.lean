@@ -1,5 +1,6 @@
 import PqGoose.AppendBigSize
 import PqGoose.GenerateFiller
+import PqGoose.Process
 
 /-!
 # Axiom audit
@@ -62,3 +63,20 @@ info: 'Perennial.encoding.binary.wp_BigEndian_AppendUint64' depends on axioms: [
 info: 'Perennial.wpGenerateFiller_model' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms Perennial.wpGenerateFiller_model
+
+/-- info: 'PqSphinx.peelGo_eq_peel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms PqSphinx.peelGo_eq_peel
+
+/-- info: 'Perennial.processGo_eq_model' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Perennial.processGo_eq_model
+
+/-- info: 'Perennial.wpProcess_bytes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Perennial.wpProcess_bytes
+
+/-- info: 'Perennial.wpProcess' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Perennial.wpProcess
+
+/--
+info: 'Perennial.github_com.roasbeef.pq_sphinx.kem.wp_initialize'' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Perennial.github_com.roasbeef.pq_sphinx.kem.wp_initialize'

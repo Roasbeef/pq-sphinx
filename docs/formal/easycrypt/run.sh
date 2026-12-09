@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Checks every EasyCrypt file of the combiner proof and compares the
+# Checks every EasyCrypt file in this directory and compares the
 # statements it prints with the files in expected/. With --update it
 # rewrites those files instead; read the diff before committing it, since
 # the expected files are the claims.
@@ -22,8 +22,8 @@ fi
 
 cd "$(dirname "$0")"
 
-# Dependencies first: each proof file requires Combiner.ec.
-files=(Combiner HybridFirst HybridSecond XorAttack)
+# Dependencies first: a file comes after every file it requires.
+files=(Combiner HybridFirst HybridSecond XorAttack MultiChal HybridMulti Hop HopAttack HopHybrid)
 
 if [ -n "${EASYCRYPT:-}" ]; then
 	ec=($EASYCRYPT)
@@ -45,7 +45,7 @@ trap 'rm -rf "$out"' EXIT
 
 status=0
 for f in "${files[@]}"; do
-	if grep -nw admit "$f.ec"; then
+	if grep -nwE 'admit|admitted' "$f.ec"; then
 		echo "FAIL $f: contains admit"
 		status=1
 		continue

@@ -1,0 +1,91 @@
+* In [lemmas or axioms]:
+
+(* Hop.hop_integrity (shorten name: hop_integrity) *)
+lemma hop_integrity:
+  forall (A(O : HopOracle) <:
+           Adv_Hop{-KEM.O_CCA2_Default, -RFk.RF, -PRFK.PRF, -MACt.Wrap, -HV, -BIV, -DIV}),
+    (forall (pk0 : pk) (sk0 : sk) (s : key) (c : ct),
+       (pk0, sk0) \in kg => (s, c) \in enc pk0 => dec sk0 c = Some s) =>
+    forall &m,
+      Pr[INT(A).main() @ &m : res] <=
+      `|Pr[IND.IND_CCA_P(K, KEM.O_CCA2_Default, BI(A)).main(false) @ &m : res] -
+        Pr[IND.IND_CCA_P(K, KEM.O_CCA2_Default, BI(A)).main(true) @ &m : res]| +
+      `|Pr[PRFk.IND(PRFK.PRF, CI(A)).main() @ &m : res] -
+        Pr[PRFk.IND(RFk.RF, CI(A)).main() @ &m : res]| +
+      Pr[MACt.CMA(HM, DI(A)).main() @ &m : res].
+
+* In [lemmas or axioms]:
+
+(* Hop.hop_integrity_delta (shorten name: hop_integrity_delta) *)
+lemma hop_integrity_delta:
+  forall (A(O : HopOracle) <:
+           Adv_Hop{-KEM.O_CCA2_Default, -RFk.RF, -PRFK.PRF, -MACt.Wrap, -HV, -BIV, -DIV}),
+    (forall (O <: HopOracle{-A}), islossless A(O).choose) =>
+    (forall (O <: HopOracle{-A}),
+       islossless O.process => islossless A(O).attack) =>
+    forall &m,
+      Pr[INT(A).main() @ &m : res] <=
+      `|Pr[IND.IND_CCA_P(K, KEM.O_CCA2_Default, BI(A)).main(false) @ &m : res] -
+        Pr[IND.IND_CCA_P(K, KEM.O_CCA2_Default, BI(A)).main(true) @ &m : res]| +
+      `|Pr[PRFk.IND(PRFK.PRF, CI(A)).main() @ &m : res] -
+        Pr[PRFk.IND(RFk.RF, CI(A)).main() @ &m : res]| +
+      Pr[MACt.CMA(HM, DI(A)).main() @ &m : res] +
+      Pr[KEM.Correctness(K).main() @ &m : !res].
+
+* In [lemmas or axioms]:
+
+(* Hop.hop_secrecy (shorten name: hop_secrecy) *)
+lemma hop_secrecy:
+  forall (A(O : HopOracle) <:
+           Adv_Hop{-KEM.O_CCA2_Default, -RFk.RF, -PRFK.PRF, -HV, -BSV}),
+    (forall (x y : pay), pxor (pxor x y) y = x) =>
+    (forall (x y : pay), pxor x y = pxor y x) =>
+    is_funiform dpay =>
+    forall &m,
+      `|Pr[SEC(RealBody, A).main() @ &m : res] -
+        Pr[SEC(RandBody, A).main() @ &m : res]| <=
+      `|Pr[IND.IND_CCA_P(K, KEM.O_CCA2_Default, BS(RealBody, A)).main
+           (false) @ &m : res] -
+        Pr[IND.IND_CCA_P(K, KEM.O_CCA2_Default, BS(RealBody, A)).main
+           (true) @ &m : res]| +
+      `|Pr[IND.IND_CCA_P(K, KEM.O_CCA2_Default, BS(RandBody, A)).main
+           (false) @ &m : res] -
+        Pr[IND.IND_CCA_P(K, KEM.O_CCA2_Default, BS(RandBody, A)).main
+           (true) @ &m : res]| +
+      `|Pr[PRFk.IND(PRFK.PRF, CS(RealBody, A)).main() @ &m : res] -
+        Pr[PRFk.IND(RFk.RF, CS(RealBody, A)).main() @ &m : res]| +
+      `|Pr[PRFk.IND(PRFK.PRF, CS(RandBody, A)).main() @ &m : res] -
+        Pr[PRFk.IND(RFk.RF, CS(RandBody, A)).main() @ &m : res]| +
+      `|Pr[PRG_Real(DS(A)).main() @ &m : res] -
+        Pr[PRG_Ideal(DS(A)).main() @ &m : res]|.
+
+* In [lemmas or axioms]:
+
+lemma int_attack:
+  is_lossless kg =>
+  (forall (pk0 : pk), is_lossless (enc pk0)) =>
+  (forall (pk0 : pk) (sk0 : sk) (s : key) (c : ct),
+     (pk0, sk0) \in kg => (s, c) \in enc pk0 => dec sk0 c = Some s) =>
+  (forall (b : pay), flip b <> b) =>
+  (forall (k : key) (c : ct) (b b' : pay) (a : ad),
+     mac k (c, b, a) = mac k (c, b', a)) =>
+  forall &m, Pr[INT(AttI).main() @ &m : res] = 1%r.
+
+* In [lemmas or axioms]:
+
+lemma sec_attack_real:
+  is_lossless kg =>
+  (forall (pk0 : pk), is_lossless (enc pk0)) =>
+  (forall (k k' : key), prg k = prg k') =>
+  forall &m, Pr[SEC(RealBody, AttS).main() @ &m : res] = 1%r.
+
+* In [lemmas or axioms]:
+
+lemma sec_attack_rand:
+  is_lossless kg =>
+  (forall (pk0 : pk), is_lossless (enc pk0)) =>
+  (forall (k k' : key), prg k = prg k') =>
+  forall &m,
+    Pr[SEC(RandBody, AttS).main() @ &m : res] =
+    mu1 dpay (pxor witness<:pay> (prg witness<:key>)).
+

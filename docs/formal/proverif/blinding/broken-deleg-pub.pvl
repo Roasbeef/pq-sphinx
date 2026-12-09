@@ -1,0 +1,9 @@
+(* BROKEN ON PURPOSE. The delegated private key is derived from the hop's
+   public node key, not from the path secret. It is the same for every path
+   through the node, and anyone can compute it. *)
+
+fun dskPub(pkey): skey.
+
+letfun deleg(s: shared, pc: bitstring, n: pkey) = dskPub(n).
+
+letfun erdkey(s: shared, pc: bitstring) = rhoB(s).

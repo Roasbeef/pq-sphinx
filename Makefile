@@ -1,6 +1,6 @@
 # Gates for this repository. docs/execution.md says when to run which.
 
-.PHONY: check fmt-check vet test race fuzz bench sizes vectors doc-check lean lean-vectors vcvio proverif proverif-step3 tamarin easycrypt goose
+.PHONY: check fmt-check vet test race fuzz bench sizes vectors doc-check lean lean-vectors vcvio proverif proverif-step3 proverif-blinding tamarin easycrypt goose
 
 # The full gate. Run before calling any change done.
 check: fmt-check vet race doc-check
@@ -84,6 +84,11 @@ proverif:
 # minutes, so it is not part of check or of proverif.
 proverif-step3:
 	@bash docs/formal/proverif/run-step3.sh
+
+# Runs the route blinding models (ADR-005, construction A), 13 ProVerif jobs.
+# Takes about eight minutes, so it is not part of check or of proverif.
+proverif-blinding:
+	@bash docs/formal/proverif/blinding/run.sh
 
 # Proves the lemmas of the Tamarin tagging model, as specified and broken.
 tamarin:

@@ -76,14 +76,15 @@ These are not wiki pages. They are maintained under their own rules.
 - [Architecture](architecture.md): diagrams of who owns what and how a packet flows through the code.
 - [Formal verification across the stack](wiki/formal-verification.md): one page on what has been proven, model checked and tested in this repository and its three siblings, with limits and rerun commands.
 - [Formal verification plan](formal/plan.md): how the scheme might be proven with Lean, ProVerif and model checkers.
-- [Lean model](formal/lean/README.md): the packet algebra in Lean 4, with P1 to P3 proven, a check against the test vectors, and the KEM as a structure with laws, over which P1 and the hybrid's correctness are proven.
-- [Goose proofs](formal/goose/README.md): Go functions of the root package, translated by Goose, proven against the Lean model with Perennial: the BigSize codec, `frameSize`, `xorBytes` and `generateFiller`.
-- [EasyCrypt combiner proof](formal/easycrypt/README.md): the hybrid KEM is IND-CCA if either half is, for classical adversaries and one challenge, with a proven attack on combiners that leave the other half's ciphertext out.
+- [Lean model](formal/lean/README.md): the packet algebra in Lean 4, with P1 to P3 proven, a check against the test vectors, the KEM as a structure with laws, over which P1 and the hybrid's correctness are proven, and the failure message, with attribution proven and the model checked against `DecryptError` on 32 cases.
+- [Goose proofs](formal/goose/README.md): Go functions of the root package, translated by Goose, proven against the Lean model with Perennial: the BigSize codec, `frameSize`, `xorBytes`, `generateFiller`, and `Process` against `peel` under named contracts. `NewPacket` is stated, not proven.
+- [EasyCrypt proofs](formal/easycrypt/README.md): the hybrid KEM is IND-CCA if either half is, for classical adversaries, for one challenge and then for `q` challenges under one key, with a proven attack on combiners that leave the other half's ciphertext out; and integrity and payload secrecy for one honest hop.
 - [VCV-io combiner proof](formal/vcvio/README.md): the same statement proven separately in Lean 4 over VCV-io.
 - [ProVerif model](formal/proverif/README.md): the header as a symbolic protocol, with P4, P5, P8 and P10 checked and four broken variants that fail as they should.
+- [ProVerif route blinding model](formal/proverif/blinding/README.md): construction A of ADR-005 in the symbolic model, with secrecy, integrity, what a recipient can read, and identity hiding of a blinded hop, and three broken derivations.
 - [Unlinkability models](formal/proverif/unlinkability.md): layer unlinkability and tail indistinguishability as ProVerif equivalences on routes of two and three hops, with the broken variants that fail them.
 - [Tamarin tagging model](formal/tamarin/README.md): the adversary that flips bits of a field it cannot read, with XOR as a built-in theory.
-- [Decision records](adr/README.md): decisions whose consequences outlive the change that made them. Five so far.
+- [Decision records](adr/README.md): decisions whose consequences outlive the change that made them. Seven so far.
 - [next.md](next.md): the handoff. Where the tree is and what to do next.
 - [execution.md](execution.md): how work is planned, delegated and verified here.
 - [notebook.md](notebook.md): the dated lab notebook.
