@@ -30,8 +30,6 @@ lemma hybrid_cca_second_delta:
     (forall (c c' : ct1 * ct2), c.`2 = c'.`2 => c <> c' => in2 c <> in2 c') =>
     (forall (O <: KEMH.Oracles_CCA{-A}),
        islossless O.decaps => islossless A(O).distinguish) =>
-    is_lossless kg1 =>
-    (forall (pk : pk1), is_lossless (enc1 pk)) =>
     forall &m,
       `|Pr[INDH.IND_CCA_P(H, KEMH.O_CCA2_Default, A).main(false) @ &m : res] -
         Pr[INDH.IND_CCA_P(H, KEMH.O_CCA2_Default, A).main(true) @ &m : res]| <=

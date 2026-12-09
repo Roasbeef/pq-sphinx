@@ -282,12 +282,47 @@ end section.
 print hybrid_cca_second.
 
 (* ---------------------------------------------------------------------- *)
+(* The library's correctness game for the second KEM, followed by a key
+   generation and an encapsulation of the first. As CorrX1 in
+   HybridFirst.ec. *)
+module CorrX2 = {
+  proc main() : bool = {
+    var b, r1, e1;
+
+    b <@ KEM2.Correctness(K2).main();
+    r1 <$ kg1;
+    e1 <$ enc1 r1.`1;
+    return b;
+  }
+}.
+
+lemma corr2_ph &m :
+  phoare[KEM2.Correctness(K2).main : true ==> !res]
+  <= Pr[KEM2.Correctness(K2).main() @ &m : !res].
+proof.
+bypr => &m'; split; first by rewrite Pr[mu_ge0].
+move=> _; byequiv (_: true ==> ={res}) => //.
+by proc; inline *; auto.
+qed.
+
+lemma corrX2_le &m :
+  Pr[CorrX2.main() @ &m : !res] <= Pr[KEM2.Correctness(K2).main() @ &m : !res].
+proof.
+byphoare (_: true ==> !res) => //.
+proc.
+seq 1 : (!b) (Pr[KEM2.Correctness(K2).main() @ &m : !res]) 1%r _ 0%r => //.
++ by call (corr2_ph &m).
+by hoare; auto.
+qed.
+
+(* ---------------------------------------------------------------------- *)
 (* The target lemma with a decapsulation failure rate in place of perfect
    correctness. ML-KEM, the second half of every hybrid the Go code
    defines, is not perfectly correct, so this is the form that applies to
-   it. The price is three mild hypotheses: the adversary terminates whenever
-   its oracle does, and the first KEM's key generation and encapsulation
-   are lossless distributions. *)
+   it. The price is one hypothesis: the adversary terminates whenever its
+   oracle does. No KEM distribution needs to be lossless, so a first half
+   whose key generation or encapsulation can fail, as the Go DHKEM's can on
+   a bad seed, is covered; a run that fails ends the game without output. *)
 section.
 
 declare module A <: INDH.Adv_INDCCA {
@@ -304,9 +339,6 @@ declare axiom in2_sep (c c' : ct1 * ct2) :
 declare axiom A_ll (O <: KEMH.Oracles_CCA {-A}) :
   islossless O.decaps => islossless A(O).distinguish.
 
-declare axiom kg1_ll : is_lossless kg1.
-
-declare axiom enc1_ll (pk : pk1) : is_lossless (enc1 pk).
 
 section Generic.
 
@@ -353,18 +385,19 @@ proc (KEM2.O_CCA2_Default.sk = v1 /\ B2V.c2s = v2 /\ B2V.ks = v3) => //.
 by proc; inline *; auto.
 qed.
 
-(* The failure event of the reduction's game has the probability of the
+(* The failure event of the reduction's game is at most as likely as the
    library's correctness game failing for the second KEM. *)
 lemma bad2_corr &m :
   Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(M, A)).main(false) @ &m :
      dec2 KEM2.O_CCA2_Default.sk B2V.c2s <> Some B2V.ks]
-  = Pr[KEM2.Correctness(K2).main() @ &m : !res].
+  <= Pr[KEM2.Correctness(K2).main() @ &m : !res].
 proof.
+apply (StdOrder.RealOrder.ler_trans Pr[CorrX2.main() @ &m : !res]); last first.
++ exact (corrX2_le &m).
 byequiv => //; proc; inline *.
-seq 20 8 : (dec2 KEM2.O_CCA2_Default.sk{1} B2V.c2s{1} <> Some B2V.ks{1}
-            <=> k'{2} <> Some k{2}).
-+ wp; rnd{1}; rnd{1}; wp; rnd{1}; wp; rnd; wp; rnd; auto => />.
-  smt(kg1_ll enc1_ll dkey_ll).
+seq 20 11 : (dec2 KEM2.O_CCA2_Default.sk{1} B2V.c2s{1} <> Some B2V.ks{1}
+             => !b{2}).
++ by wp; rnd; rnd; wp; rnd{1}; wp; rnd; wp; rnd; auto => />.
 exists* KEM2.O_CCA2_Default.sk{1}, B2V.c2s{1}, B2V.ks{1}; elim* => v1 v2 v3.
 wp; call{1} (A_pres2 v1 v2 v3).
 call{1} M_ll.
@@ -378,7 +411,7 @@ lemma kem2_close &m :
     - Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(M, A)).main(false) @ &m : res]|
   <= Pr[KEM2.Correctness(K2).main() @ &m : !res].
 proof.
-rewrite -(bad2_corr &m).
+have h0 := bad2_corr &m.
 have h1 : Pr[HG(M, A).main() @ &m : res]
   <= Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(M, A)).main(false) @ &m :
         res \/ dec2 KEM2.O_CCA2_Default.sk B2V.c2s <> Some B2V.ks].

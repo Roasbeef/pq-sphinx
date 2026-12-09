@@ -296,11 +296,48 @@ end section.
 print hybrid_cca_first.
 
 (* ---------------------------------------------------------------------- *)
+(* The library's correctness game for the first KEM, followed by a key
+   generation and an encapsulation of the second. Its failure probability is
+   at most the correctness game's, with no assumption on the second KEM's
+   distributions (corrX1_le): if they can fail to produce a result, runs are
+   only lost. *)
+module CorrX1 = {
+  proc main() : bool = {
+    var b, r2, e2;
+
+    b <@ KEM1.Correctness(K1).main();
+    r2 <$ kg2;
+    e2 <$ enc2 r2.`1;
+    return b;
+  }
+}.
+
+lemma corr1_ph &m :
+  phoare[KEM1.Correctness(K1).main : true ==> !res]
+  <= Pr[KEM1.Correctness(K1).main() @ &m : !res].
+proof.
+bypr => &m'; split; first by rewrite Pr[mu_ge0].
+move=> _; byequiv (_: true ==> ={res}) => //.
+by proc; inline *; auto.
+qed.
+
+lemma corrX1_le &m :
+  Pr[CorrX1.main() @ &m : !res] <= Pr[KEM1.Correctness(K1).main() @ &m : !res].
+proof.
+byphoare (_: true ==> !res) => //.
+proc.
+seq 1 : (!b) (Pr[KEM1.Correctness(K1).main() @ &m : !res]) 1%r _ 0%r => //.
++ by call (corr1_ph &m).
+by hoare; auto.
+qed.
+
+(* ---------------------------------------------------------------------- *)
 (* The target lemma with a decapsulation failure rate in place of perfect
    correctness, for a first KEM that is not perfectly correct. The price is
-   three mild hypotheses: the adversary terminates whenever its oracle
-   does, and the second KEM's key generation and encapsulation are lossless
-   distributions. *)
+   one hypothesis: the adversary terminates whenever its oracle does. No KEM
+   distribution needs to be lossless, so a KEM whose key generation or
+   encapsulation can fail, as the Go DHKEM's can on a bad seed, is covered;
+   a run that fails ends the game without output. *)
 section.
 
 declare module A <: INDH.Adv_INDCCA {
@@ -317,9 +354,6 @@ declare axiom in1_sep (c c' : ct1 * ct2) :
 declare axiom A_ll (O <: KEMH.Oracles_CCA {-A}) :
   islossless O.decaps => islossless A(O).distinguish.
 
-declare axiom kg2_ll : is_lossless kg2.
-
-declare axiom enc2_ll (pk : pk2) : is_lossless (enc2 pk).
 
 (* The adversary cannot touch the state the failure event reads. *)
 lemma A_pres1 v1 v2 v3 :
@@ -365,17 +399,18 @@ call (_: true).
 wp; rnd{2}; rnd; wp; rnd; wp; rnd; wp; rnd; auto => />; smt().
 qed.
 
-(* The failure event of the reduction's game has the probability of the
+(* The failure event of the reduction's game is at most as likely as the
    library's correctness game failing for the first KEM. *)
 lemma bad1_corr &m :
   Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(M, A)).main(false) @ &m : dec1 KEM1.O_CCA2_Default.sk B1V.c1s <> Some B1V.ks]
-  = Pr[KEM1.Correctness(K1).main() @ &m : !res].
+  <= Pr[KEM1.Correctness(K1).main() @ &m : !res].
 proof.
+apply (StdOrder.RealOrder.ler_trans Pr[CorrX1.main() @ &m : !res]); last first.
++ exact (corrX1_le &m).
 byequiv => //; proc; inline *.
-seq 20 8 : (dec1 KEM1.O_CCA2_Default.sk{1} B1V.c1s{1} <> Some B1V.ks{1}
-            <=> k'{2} <> Some k{2}).
-+ wp; rnd{1}; rnd{1}; wp; rnd{1}; wp; rnd; wp; rnd; auto => />.
-  smt(kg2_ll enc2_ll dkey_ll).
+seq 20 11 : (dec1 KEM1.O_CCA2_Default.sk{1} B1V.c1s{1} <> Some B1V.ks{1}
+             => !b{2}).
++ wp; rnd; rnd; wp; rnd{1}; wp; rnd; wp; rnd; auto => />.
 exists* KEM1.O_CCA2_Default.sk{1}, B1V.c1s{1}, B1V.ks{1}; elim* => v1 v2 v3.
 wp; call{1} (A_pres1 v1 v2 v3).
 call{1} M_ll.
@@ -388,7 +423,7 @@ lemma kem1_close &m :
   `|Pr[HG(M, A).main() @ &m : res] - Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(M, A)).main(false) @ &m : res]|
   <= Pr[KEM1.Correctness(K1).main() @ &m : !res].
 proof.
-rewrite -(bad1_corr &m).
+have h0 := bad1_corr &m.
 have h1 : Pr[HG(M, A).main() @ &m : res] <= Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(M, A)).main(false) @ &m : res \/ dec1 KEM1.O_CCA2_Default.sk B1V.c1s <> Some B1V.ks].
 + by byequiv kem1_upto => /#.
 have h2 : Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(M, A)).main(false) @ &m : res /\ !(dec1 KEM1.O_CCA2_Default.sk B1V.c1s <> Some B1V.ks)] <= Pr[HG(M, A).main() @ &m : res].
