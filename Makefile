@@ -1,6 +1,6 @@
 # Gates for this repository. docs/execution.md says when to run which.
 
-.PHONY: check fmt-check vet test race fuzz bench sizes vectors doc-check lean lean-vectors proverif proverif-step3 tamarin
+.PHONY: check fmt-check vet test race fuzz bench sizes vectors doc-check lean lean-vectors proverif proverif-step3 tamarin easycrypt
 
 # The full gate. Run before calling any change done.
 check: fmt-check vet race doc-check
@@ -67,3 +67,9 @@ proverif-step3:
 # Proves the lemmas of the Tamarin tagging model, as specified and broken.
 tamarin:
 	@bash docs/formal/tamarin/run.sh
+
+# Checks the EasyCrypt proof that the hybrid KEM is IND-CCA if either half
+# is, and the XOR combiner attack, against the expected statements. Needs
+# EasyCrypt; not part of check. Takes under a minute.
+easycrypt:
+	@bash docs/formal/easycrypt/run.sh

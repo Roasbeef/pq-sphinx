@@ -1,0 +1,17 @@
+* In [lemmas or axioms]:
+
+lemma xor_attack:
+  (forall (sk : sk2) (c : ct2), dec2 sk c = Some (g c)) =>
+  (forall (pk : pk2) (s : key) (c : ct2), (s, c) \in enc2 pk => s = g c) =>
+  (forall (c : ct2), flip c <> c) =>
+  (forall (pk : pk1) (sk : sk1) (s : key) (c : ct1),
+     (pk, sk) \in kg1 => (s, c) \in enc1 pk => dec1 sk c = Some s) =>
+  is_lossless kg1 =>
+  is_lossless kg2 =>
+  (forall (pk : pk1), is_lossless (enc1 pk)) =>
+  (forall (pk : pk2), is_lossless (enc2 pk)) =>
+  forall &m,
+    Pr[INDH.IND_CCA_P(HX, KEMH.O_CCA2_Default, Atk).main(true) @ &m : res] -
+    Pr[INDH.IND_CCA_P(HX, KEMH.O_CCA2_Default, Atk).main(false) @ &m : res] =
+    1%r - 1%r / (2 ^ 256)%r.
+
