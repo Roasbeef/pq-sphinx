@@ -113,7 +113,7 @@ hop, msg, err := pqsphinx.DecryptError(secrets, failure)
 Swapping the scheme is one argument: `kem.Secp384k1MLKEM768` in place of
 `kem.MLKEM768`.
 
-## What's been checked, and what hasn't
+## Formal Verification & Testing
 
 Tests cover construction and processing for every scheme, tampering at
 every field, malformed frames, replays, and the hybrid combiner. Two fuzz
