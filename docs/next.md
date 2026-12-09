@@ -42,8 +42,10 @@ the test vectors. Since 2026-12-08 the library also has the KEM as a
 structure with laws (`Kem.lean`, `KemPacket.lean`): P1 is proven from
 encapsulation to decapsulation over any KEM whose encapsulations round
 trip, and the hybrid of two perfectly correct KEMs is proven perfectly
-correct for any combiner. ML-KEM and Kaiburr are not perfectly correct, so
-they get the conditional form. `make lean` builds it; `make check` does not, since it needs
+correct for any combiner. A Diffie-Hellman KEM over an abstract group is
+proven perfectly correct (`KemDH.lean`). ML-KEM and Kaiburr are specified
+with a nonzero failure rate, so they and every hybrid in `kem.All()` get
+the conditional form. `make lean` builds it; `make check` does not, since it needs
 `elan`. These are functional properties. Nothing about the scheme's
 security is proven. See [formal/lean/README.md](formal/lean/README.md).
 

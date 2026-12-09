@@ -13,13 +13,26 @@ whose encapsulations on this route round trip.
 
 `deliverKEM_newPacket_correct` is the same statement for a `CorrectKEM` with
 keys derived by `keygen`, where the round trip is a law and no longer a
-hypothesis. Because `hybridCorrect` returns a `CorrectKEM`, that theorem
-covers every hybrid of perfectly correct KEMs, nested ones included.
+hypothesis. It applies to a Diffie-Hellman KEM and to a hybrid of two
+perfectly correct KEMs. The hybrids the Go code defines each contain ML-KEM,
+so they are covered by `deliverKEM_newPacket` with `hybrid_roundTrips`
+supplying the hypothesis from the halves, not by the unconditional form.
 
-What is still abstract: the key schedule. `KeySchedule` is two arbitrary
-functions of the shared secret, standing for the `rho` stream and the `mu`
-HMAC of `crypto.go`. The assumptions on tags and sizes are those of
-`RoundTrip.lean`, unchanged.
+What is still abstract, beyond what `Model.lean` lists:
+
+* The key schedule. `KeySchedule` is two arbitrary functions of the shared
+  secret, standing for the `rho` stream and the `mu` HMAC of `crypto.go`. The
+  version byte and the associated data are folded into `S.mac`, and the
+  secret is a byte string of any length where the Go code fixes 32 bytes.
+* `ParsePublicKey` and `Params.Validate`. A `Target` holds a parsed key.
+* The replay tag and the `Router` around `Process`.
+* Which error is returned. Every failure is `none`, where the Go code turns
+  a ciphertext error into the HMAC error and passes others through.
+
+`process` decapsulates before `peel` checks the packet's sizes, where the Go
+code checks sizes first. Decapsulation is a pure function here, so the result
+is the same. The assumptions on tags and sizes are those of `RoundTrip.lean`,
+unchanged.
 -/
 
 namespace PqSphinx

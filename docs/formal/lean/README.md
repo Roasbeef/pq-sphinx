@@ -35,6 +35,7 @@ Files: `PqSphinx/Bytes.lean` (byte strings and XOR), `LenCodec.lean`
 (the length prefix), `Model.lean` (the definitions above), `Filler.lean`
 (P2), `RoundTrip.lean` (P1), `Safety.lean` (P3), `Kem.lean` (the KEM
 structure and the hybrid), `KemPacket.lean` (P1 over a KEM),
+`KemDH.lean` (a Diffie-Hellman KEM over an abstract group),
 `KemExample.lean` (a toy instance and the axiom report).
 
 ## What is abstracted
@@ -70,6 +71,7 @@ only on Lean's standard axioms (`propext`, `Classical.choice`,
 | P2 | `tail_wrapAux`, `fwdRi_wrapAux`, `filler_correct`, `forwardThrough_wrap` | At every hop the routing info ends in the filler of the hops before it. After every forwarding hop, the final hop's routing info ends in exactly the filler the origin computed. This holds for every combination of frame lengths that fits in `R`, and the parser-free form (`filler_correct`) needs nothing of the codec or the MAC beyond its length. |
 | P3 | `peel_safe` | On any packet, keystream, MAC and codec, `peel` either fails or returns a payload that is the slice its frame names, with the frame ending inside the routing info, and a forwarded packet whose sizes pass the next hop's checks. |
 | P1 over a KEM | `deliverKEM_newPacket`, `deliverKEM_newPacket_correct` | For any `KEM`, if `newPacket` accepts a route and each hop's encapsulation round trips under that hop's secret key, processing hop by hop delivers every payload in order. For a `CorrectKEM` with derived keys the round trip is a law and the hypothesis goes away. |
+| Diffie-Hellman KEM | `dhkem` | Hashed ElGamal over any `DHGroup` is a `CorrectKEM`. |
 | Hybrid | `hybrid_roundTrips`, `hybridCorrect` | If each half round trips on its share of the seed, the hybrid round trips, for any combiner. The hybrid of two perfectly correct KEMs is perfectly correct, and so is any nesting of them. |
 | Codec | `bigSize_lawful`, `length_bigSizeEnc` | BigSize decodes what it encodes for every value below `2^64`, and an encoding is `bigSizeLen` bytes. |
 
@@ -107,16 +109,30 @@ the split land between the halves.
 Correctness is a second structure, `CorrectKEM`, which extends `KEM` with
 the law that decapsulation inverts encapsulation for every derived key pair
 and every seed. It is separate for a reason found while writing it. ML-KEM
-and Kaiburr are not perfectly correct: decapsulation fails with a small
-probability over the key and the seed, which FIPS 203 gives as about
-`2^-164.8` for ML-KEM-768. No proof of the `correct` field exists for them,
-so they are not `CorrectKEM` values, and a theorem stated only over
-`CorrectKEM` would not cover the suites this repository implements. The
+and Kaiburr are specified with a nonzero decapsulation failure rate: FIPS
+203 gives about `2^-164.8` for ML-KEM-768, a figure quoted here from memory
+of its Table 1, and the Kaiburr authors' bounds are on
+[the Kaiburr page](../../wiki/schemes/kaiburr.md). No proof of the `correct`
+field is known for them, so they are not offered as `CorrectKEM` values, and
+a theorem stated only over `CorrectKEM` would not cover the suites this
+repository implements. The
 general theorem, `deliverKEM_newPacket`, is therefore stated over a plain
 `KEM` with a hypothesis, `RoundTripsAll`, that each hop's encapsulation on
 this route round trips. That is the event a probability argument bounds,
-in the same way as `TagsNonzero`. A Diffie-Hellman KEM is perfectly correct
-and gets the unconditional form, `deliverKEM_newPacket_correct`.
+in the same way as `TagsNonzero`.
+
+`KemDH.lean` proves that a Diffie-Hellman KEM is perfectly correct. `dhkem`
+is hashed ElGamal over a `DHGroup`, a structure whose laws are that points
+encode to a fixed length, decode back, and that Diffie-Hellman commutes. It
+is a `CorrectKEM`, so it gets the unconditional form,
+`deliverKEM_newPacket_correct`. The group is the assumption: no curve is
+formalized, and that secp256k1, secp384k1 and P-521 satisfy `DHGroup` is
+the group law taken as given.
+
+Every hybrid the Go code defines pairs a Diffie-Hellman KEM with ML-KEM.
+None of them is a `CorrectKEM`, so they are covered by `hybrid_roundTrips`
+and the conditional theorem. `hybridCorrect` applies to a hybrid of two
+Diffie-Hellman KEMs, which the Go code does not define.
 
 `hybrid A B comb` builds a `KEM` from two, with the combiner as a
 parameter. The correctness theorems hold for every combiner, which is a
@@ -130,11 +146,16 @@ with no further proof.
 pad with no security, built as a `CorrectKEM`, and `#guard` commands run a
 nested three-way hybrid of it with the split-key combiner: the round trip
 holds by evaluation, a ciphertext altered in either half gives a different
-secret, and a ciphertext of the wrong length is rejected.
+secret, and a ciphertext of the wrong length is rejected. Two more build a
+three-hop packet over a hybrid and deliver its payloads, and show that with
+a MAC that is always zero delivery fails, so the tag hypothesis is a real
+condition.
 
 Not done here: no Go scheme is shown to be an instance of `KEM`, so the
 link from `kem/dhkem.go` or `kem/lattice.go` to these theorems is by
-reading. The model does not include public key parsing. And none of this
+reading. The model does not include public key parsing, parameter
+validation, the replay tag, or which error a failure returns; the header of
+`KemPacket.lean` lists what it leaves out. And none of this
 is about security: that a hybrid stays IND-CCA2 when one half is broken is
 a statement about probabilistic adversaries, which a structure field does
 not express.
