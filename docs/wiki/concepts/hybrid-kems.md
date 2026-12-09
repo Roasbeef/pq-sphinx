@@ -84,7 +84,20 @@ original. So the secret depends on both halves.
 confirms that none decapsulates to the original secret.
 
 Neither test says anything about the security claim. That a break of one
-half leaves the hybrid secure is the combiner's theorem, taken on citation.
+half leaves the hybrid secure is the combiner's theorem. Since 2026-12-08 it
+is machine checked twice, in [EasyCrypt](../../formal/easycrypt/README.md)
+and in [Lean over VCV-io](../../formal/vcvio/README.md), for classical
+adversaries in the game with one key pair and one challenge. Both proofs
+reduce to ordinary PRF security of HMAC keyed by the secure half's secret;
+neither needs a split-key PRF notion or a random oracle. The EasyCrypt lemmas
+hold for any combiner in which the secure half's PRF input includes the other
+half's ciphertext, so they cover this combiner and also the cross form in
+which each PRF sees only the other half's ciphertext. A combiner in which
+each PRF sees only its own half's ciphertext, or none, is broken by a proven
+attack. Neither proof uses the index byte or the label, but both models give
+the halves independent keys, so they say nothing about related or reused
+keys. The proofs are about a model of the combiner and assume the halves'
+own security. The paper's own proof has not been compared with them.
 
 ## Nesting
 

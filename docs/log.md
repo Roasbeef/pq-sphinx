@@ -477,3 +477,24 @@ rerun commands. The sibling repositories' numbers were copied from their
 own READMEs and handoffs on 2026-12-08 and nothing in them was rerun for
 this page. The siblings were private on that date. Linked from the index
 and the README.
+
+## [2026-12-08] change | Goose proofs, a wider Lean check, and P9 in EasyCrypt and VCV-io
+
+Four pieces of formal work landed together. The Lean check against the Go
+code grew from four routes to a generated corpus: 42 routes and 327 hops, 39
+single packets with `Process`'s verdict (30 rejections) and 5 refused
+routes, with SHA-256 and HMAC implemented in Lean; no disagreement was
+found. A Goose and Perennial project (`make goose`) proves the Go BigSize
+codec, `frameSize`, `xorBytes` and `generateFiller` against the Lean model;
+`Process` was attempted and reverted, since the generated struct instances
+for untranslated types are `sorry`. P9 is machine checked for classical
+adversaries in the single-challenge game, in EasyCrypt (`make easycrypt`)
+and separately in Lean over VCV-io (`make vcvio`). An independent audit of
+the EasyCrypt statements found a losslessness hypothesis the Go
+Diffie-Hellman KEM does not meet and an unstated single-challenge scope;
+both were fixed. The EasyCrypt lemmas hold for any combiner in which the
+secure half's PRF sees the other half's ciphertext. Updated the summary
+page, the plan, the handoff, the hybrid KEMs page, the index and the
+README. `make check`, `make lean`, `make goose`, `make easycrypt` and `make
+vcvio` all exit 0 on the merged tree. The Giacon, Heuer and Poettering
+paper could not be fetched and is still not ingested.

@@ -1,12 +1,17 @@
 # Gates for this repository. docs/execution.md says when to run which.
 
-.PHONY: check fmt-check vet test race fuzz bench sizes vectors doc-check lean lean-vectors proverif proverif-step3 tamarin
+.PHONY: check fmt-check vet test race fuzz bench sizes vectors doc-check lean lean-vectors vcvio proverif proverif-step3 tamarin easycrypt goose
 
 # The full gate. Run before calling any change done.
 check: fmt-check vet race doc-check
 
+# Lake's dependency checkouts under .lake (Perennial, for make goose) hold Go
+# and Markdown files that are not this repository's, so the gates skip them.
+GOFILES = find . -name '*.go' -not -path '*/.lake/*'
+
 fmt-check:
-	@test -z "$$(gofmt -l .)" || (gofmt -l . && echo "gofmt needed" && exit 1)
+	@test -z "$$($(GOFILES) | xargs gofmt -l)" || \
+		($(GOFILES) | xargs gofmt -l && echo "gofmt needed" && exit 1)
 
 vet:
 	go vet ./...
@@ -43,16 +48,32 @@ vectors:
 doc-check:
 	@bash scripts/doc_check.sh
 
-# Build the Lean model, check its proofs, and run it against the test vectors.
-# Fails if the extracted vector data is stale. Needs elan; not part of check.
+# Build the Lean model, check its proofs, and run it against the test vectors,
+# the generated corpus of routes and the negative cases. Fails if the
+# generated data is stale. Needs elan; not part of check.
 lean:
 	@go run ./docs/formal/lean/gen | diff -q - docs/formal/lean/PqSphinxVectors/Data.lean >/dev/null \
 		|| (echo "docs/formal/lean/PqSphinxVectors/Data.lean is stale: run make lean-vectors" && exit 1)
 	cd docs/formal/lean && lake build
 
-# Rewrite the Lean model's vector data from testdata/vectors.json.
+# Rewrite the Lean model's data from testdata/vectors.json and the Go code.
+# The generator is deterministic; it prints the corpus counts to stderr.
 lean-vectors:
 	go run ./docs/formal/lean/gen > docs/formal/lean/PqSphinxVectors/Data.lean
+
+# Build the game-based proof of the hybrid combiner and print the axioms its
+# headline theorems rest on. A separate lake project that depends on VCV-io
+# and Mathlib; the first build fetches several gigabytes. Needs elan; not part
+# of check or of lean. docs/formal/vcvio/README.md says what it proves.
+vcvio:
+	cd docs/formal/vcvio && lake exe cache get && lake build && lake env lean Axioms.lean
+# Check that the Goose translation of the root package is current, then build
+# the Go-level proofs against Perennial and the Lean model, including their
+# axiom audit. Needs Go and elan; not part of check or lean. The first build
+# compiles Perennial from source (docs/formal/goose/README.md).
+goose:
+	@bash docs/formal/goose/gen.sh
+	cd docs/formal/goose && lake build
 
 # Run every variant of the ProVerif model and compare the results with the
 # expected files. Needs ProVerif; not part of check. Takes about two minutes.
@@ -67,3 +88,9 @@ proverif-step3:
 # Proves the lemmas of the Tamarin tagging model, as specified and broken.
 tamarin:
 	@bash docs/formal/tamarin/run.sh
+
+# Checks the EasyCrypt proof that the hybrid KEM is IND-CCA if either half
+# is, and the XOR combiner attack, against the expected statements. Needs
+# EasyCrypt; not part of check. Takes under a minute.
+easycrypt:
+	@bash docs/formal/easycrypt/run.sh

@@ -6,7 +6,11 @@ byte-level algorithm; see [the Lean model](lean/README.md). P4, P5, P8 and
 P10 are checked in ProVerif over a symbolic model with ideal primitives;
 see [the ProVerif model](proverif/README.md). Layer unlinkability and tail
 indistinguishability are checked as ProVerif equivalences; see
-[unlinkability](proverif/unlinkability.md). Steps 4 and 5 are plan only.
+[unlinkability](proverif/unlinkability.md). Of step 4, P9 is machine
+checked for classical adversaries in [EasyCrypt](easycrypt/README.md) and in
+[Lean over VCV-io](vcvio/README.md); the reduction for P5 and P6 is plan
+only, as is step 5. Parts of the Go code are proven against the Lean model
+with Goose and Perennial; see [the Goose project](goose/README.md).
 A one-page summary across this repository and its siblings is in
 [the wiki](../wiki/formal-verification.md).
 Neither result is a proof that the scheme is secure. Lean 4,
@@ -474,9 +478,24 @@ halves are, for any combiner. That says decapsulation recovers the secret.
 It says nothing about IND-CCA2. Staying in Lean for the security half would
 mean a game-based library. VCV-io (ePrint 2026/899) is the candidate found
 on 2026-12-08: oracle computations, a relational program logic and
-game-hopping tactics on Lean 4 with Mathlib. It has not been tried here,
-and the packet library has no dependencies today, so adopting it means
-taking on Mathlib.
+game-hopping tactics on Lean 4 with Mathlib. The packet library has no
+dependencies, so the VCV-io work is a separate lake project.
+
+The security half of P9 is done as of 2026-12-08 for classical adversaries,
+twice. `easycrypt/` proves `hybrid_cca_first` and `hybrid_cca_second`, with
+`_delta` forms that replace perfect correctness of the secure half by twice
+its decapsulation failure probability; that is the form ML-KEM needs.
+`vcvio/` proves `hybrid_ind_cca_left` and `hybrid_ind_cca_right` over
+VCV-io's definitions, with the same bound. Both reduce to the secure half's
+IND-CCA advantage and the PRF advantage of the keyed function, with no
+random oracle and no split-key PRF notion. What remains of P9: the game has
+one key pair and one challenge, and a node key receives many encapsulations,
+so the packet format needs a multi-challenge notion or a hybrid argument;
+the Diffie-Hellman KEM's own IND-CCA security is assumed; and nothing
+covers a quantum adversary. Since neither proof uses a random oracle, that
+last question is about HMAC-SHA256 as a PRF against a quantum adversary
+making classical queries, which is argued in the EasyCrypt README and not
+checked. The paper could not be fetched and its proof was not compared.
 
 The Kaiburr authors proved their decryption-failure bounds in EasyCrypt,
 adapting an existing framework for ML-KEM. If Kaiburr becomes a suite, that
