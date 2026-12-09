@@ -1,0 +1,75 @@
+(* Primitives for the model of route blinding by a delegated key
+   (construction A of ADR-005).
+
+   Everything here is an ideal symbolic primitive, as in the step 2 model
+   one directory up. The KEM comes from that directory's kem-implicit.pvl or
+   kem-explicit.pvl, loaded after this file. *)
+
+type skey.
+type pkey.
+type rand.
+type key.
+
+(* A KEM shared secret. *)
+type shared.
+
+(* The public channel. *)
+free c: channel.
+
+(* The link into a node, named by the node's public key. The function is
+   public, so the adversary reads and writes every link of this kind. *)
+fun lk(pkey): channel.
+
+(* The link from an introduction node to the next hop of a blinded path.
+   It is private. In the trace model a separate process copies everything
+   on it to the adversary. In the equivalence nothing reads it, which is
+   the assumption that the adversary does not watch that one link. *)
+fun ilk(pkey): channel [private].
+
+(* Stands in for "no path ciphertext came with this packet". *)
+const nopc: bitstring.
+
+(* Onion key derivation, one one-way function per label. *)
+fun rho(shared): key.
+fun mu(shared): key.
+
+(* Key derivation from a path secret: the key of the encrypted recipient
+   data, and the seed of the delegated key pair taken straight to the
+   private key. DeriveKeyPair(Expand(...)) is one one-way function here. *)
+fun rhoB(shared): key.
+fun dsk(shared): skey.
+
+(* HMAC-SHA256 as an ideal MAC. *)
+fun mac(key, bitstring): bitstring.
+
+(* The onion's stream cipher, as symmetric encryption. Unlike the step 2
+   model there are no rules for changing a field of a ciphertext; this
+   model is about the path, not the onion layer. *)
+fun senc(key, bitstring): bitstring.
+reduc forall k: key, m: bitstring; sdec(k, senc(k, m)) = m.
+
+(* The AEAD of encrypted_recipient_data (ChaCha20-Poly1305 in BOLT 4), as
+   authenticated encryption: decryption fails unless the ciphertext was
+   made under that key. *)
+fun aenc(key, bitstring): bitstring.
+reduc forall k: key, m: bitstring; adec(k, aenc(k, m)) = m.
+
+(* An onion packet: KEM ciphertext, routing info, HMAC. *)
+fun onion(bitstring, bitstring, bitstring): bitstring [data].
+
+(* A decrypted layer: the payload and the packet for the next hop (for the
+   final hop, the padding). *)
+fun frame(bitstring, bitstring): bitstring [data].
+
+(* Payloads. An ordinary forward names the next node. The introduction
+   node's payload carries the first path ciphertext and its encrypted
+   recipient data. A blinded hop's payload carries its encrypted recipient
+   data. Each also carries data the sender wrote for that hop. *)
+fun fwd(pkey, bitstring): bitstring [data].
+fun intro(bitstring, bitstring, bitstring): bitstring [data].
+fun blk(bitstring, bitstring): bitstring [data].
+
+(* The recipient's instructions to a hop: the next node and the path
+   ciphertext to pass it, or the end of the path with a path identifier. *)
+fun instr(pkey, bitstring): bitstring [data].
+fun endpath(bitstring): bitstring [data].

@@ -1,0 +1,9 @@
+(* BROKEN ON PURPOSE. The delegated private key is derived from the path
+   ciphertext, not from the secret inside it. Anyone who sees the path
+   ciphertext can compute it, without the hop's node key. *)
+
+fun dskCt(bitstring): skey.
+
+letfun deleg(s: shared, pc: bitstring, n: pkey) = dskCt(pc).
+
+letfun erdkey(s: shared, pc: bitstring) = rhoB(s).

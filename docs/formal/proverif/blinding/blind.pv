@@ -1,0 +1,62 @@
+(* Route blinding by a delegated key, as a trace model. Honest nodes X, I,
+   N and R; R is also the honest recipient. The adversary controls the
+   network, reads every link including the one out of each introduction
+   node, holds every other key, may act as a sender, and may build blinded
+   paths of its own through the honest nodes, since every node key is
+   public. An honest sender over a path the adversary built is in
+   recipient.pv. Run it through run.sh, which supplies the libraries.
+
+   The honest recipient builds paths through I and N only. A version in
+   which it also built paths through hops the adversary picks did not finish
+   for the broken variant broken-erd-ct (stopped after six and a half
+   minutes), and adds nothing the adversary lacks here: it already reads
+   every path ciphertext. The equivalence in equiv.pv keeps those paths. *)
+
+free skX, skI, skN, skR: skey [private].
+
+(* The path identifier of the honest recipient's path. *)
+const pidH: bitstring.
+
+(* What the honest sender writes for each hop of an honest recipient's
+   path: X is an ordinary hop before the introduction node. *)
+free plXh, plIh, plBh, plRh: bitstring [private].
+
+(* All queries are in one group, so that ProVerif saturates once.
+
+   Sanity, expected false: an honest path runs to the end, through the
+   blinded hop N, under the keys the recipient delegated.
+
+   Payload secrecy on an honest recipient's path, at every hop.
+
+   Only the intended node can derive a delegated private key that an honest
+   recipient made for it. The adversary sees the path and every path
+   ciphertext, since it reads the links out of introduction nodes, and
+   builds paths of its own through the same node.
+
+   Integrity of the encrypted recipient data. Instructions an honest node
+   acts on under a path secret are the ones the recipient wrote for that
+   secret, or the adversary made the path ciphertext. And never under a
+   secret that came from rejecting a ciphertext. *)
+query s: shared, d: bitstring, k: skey, kp: pkey, r: rand, sk: skey,
+      x: bitstring;
+    event(Delivered(pk(skR), pidH, plRh));
+    event(AcceptBlinded(pk(skN), s, d, plBh));
+    attacker(plXh);
+    attacker(plIh);
+    attacker(plBh);
+    attacker(plRh);
+    event(Delegated(pk(skN), k)) && attacker(k);
+    event(Delegated(pk(skR), k)) && attacker(k);
+    event(Instr(kp, kemss(kp, r), d))
+        ==> event(Made(kemss(kp, r), d)) || attacker(r);
+    event(Instr(kp, rej(sk, x), d)).
+
+process
+    out(c, (pk(skX), pk(skI), pk(skN), pk(skR)))
+    | Node(skX) | Node(skI) | Node(skN) | Node(skR)
+    (* The adversary reads the links out of introduction nodes too, and
+       since the other links are public, it can deliver what it reads. *)
+    | !(in(c, k: pkey); !(in(ilk(k), m: bitstring); out(c, m)))
+    (* The honest recipient's path, used by an honest sender. *)
+    | !Path(pidH, pk(skI), pk(skN), pk(skR), true, pk(skX),
+            plXh, plIh, plBh, plRh)

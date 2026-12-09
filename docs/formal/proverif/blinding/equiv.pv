@@ -1,0 +1,31 @@
+(* Route blinding by a delegated key: does a blinded path hide which node
+   its blinded hop is? An equivalence between two worlds. In the left world
+   the honest recipient R builds its path through the honest node N1, in the
+   right world through N2. Both nodes run in both worlds, as do the
+   introduction node I and R itself, and the adversary may send each of them
+   any packet. Run it through run.sh, which supplies the libraries. *)
+
+(* After it finds a trace on a broken variant, ProVerif 2.05 goes on to try
+   a simplified biprocess, and there stops with "Internal error: unexpected
+   link in translate_term". The simplification is not needed for a result
+   on this biprocess, so it is off. *)
+set simplifyProcess = false.
+
+free skI, skN1, skN2, skR: skey [private].
+
+const pidH, pidO, nul: bitstring.
+
+(* What the honest sender writes for each hop of the challenge path. *)
+free plX, plI, plB, plR: bitstring [private].
+
+process
+    out(c, (pk(skI), pk(skN1), pk(skN2), pk(skR)))
+    | Node(skI) | Node(skN1) | Node(skN2) | Node(skR)
+    (* The challenge path, used by an honest sender whose first hop the
+       adversary picks. *)
+    | !(in(c, kX: pkey);
+        Path(pidH, pk(skI), choice[pk(skN1), pk(skN2)], pk(skR), true, kX,
+             plX, plI, plB, plR))
+    (* Paths the honest recipient builds through hops the adversary picks. *)
+    | !(in(c, (kI: pkey, kB: pkey));
+        Path(pidO, kI, kB, pk(skR), false, pk(skR), nul, nul, nul, nul))
