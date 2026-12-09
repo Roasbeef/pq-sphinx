@@ -4,3 +4,6 @@ import PqSphinx.Model
 import PqSphinx.Filler
 import PqSphinx.RoundTrip
 import PqSphinx.Safety
+import PqSphinx.Kem
+import PqSphinx.KemPacket
+import PqSphinx.KemExample
