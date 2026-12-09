@@ -8,3 +8,5 @@ import PqSphinx.Kem
 import PqSphinx.KemPacket
 import PqSphinx.KemExample
 import PqSphinx.KemDH
+import PqSphinx.Failure
+import PqSphinx.FailureExample
