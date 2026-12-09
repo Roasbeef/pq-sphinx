@@ -1,10 +1,14 @@
 # Formal verification plan
 
-Status, 2026-12-05: steps 1 and 2 are done and on `main`.
+Status, 2026-12-08: steps 1 to 3 are done and on `main`.
 P1, P2 and P3 are proven in Lean over a hand-written model of the
 byte-level algorithm; see [the Lean model](lean/README.md). P4, P5, P8 and
 P10 are checked in ProVerif over a symbolic model with ideal primitives;
-see [the ProVerif model](proverif/README.md). Steps 3 to 5 are plan only.
+see [the ProVerif model](proverif/README.md). Layer unlinkability and tail
+indistinguishability are checked as ProVerif equivalences; see
+[unlinkability](proverif/unlinkability.md). Steps 4 and 5 are plan only.
+A one-page summary across this repository and its siblings is in
+[the wiki](../wiki/formal-verification.md).
 Neither result is a proof that the scheme is secure. Lean 4,
 ProVerif, Tamarin, EasyCrypt and TLC are installed on the development
 machine; `docs/execution.md` section 7 says where and how to run each.
@@ -462,6 +466,17 @@ P9 first. The claim is from Giacon, Heuer and Poettering and the proof is
 on paper; mechanizing it in EasyCrypt or CryptoVerif is a bounded task and
 checks the specific instantiation here (HMAC-SHA256 keyed by each half's
 secret, labels with an index byte, both ciphertexts as input).
+
+The functional half of P9 is done in Lean as of 2026-12-08: `hybrid` in
+`lean/PqSphinx/Kem.lean` takes two `KEM` values and a combiner and returns
+a `KEM`, and `hybridCorrect` proves the result perfectly correct when both
+halves are, for any combiner. That says decapsulation recovers the secret.
+It says nothing about IND-CCA2. Staying in Lean for the security half would
+mean a game-based library. VCV-io (ePrint 2026/899) is the candidate found
+on 2026-12-08: oracle computations, a relational program logic and
+game-hopping tactics on Lean 4 with Mathlib. It has not been tried here,
+and the packet library has no dependencies today, so adopting it means
+taking on Mathlib.
 
 The Kaiburr authors proved their decryption-failure bounds in EasyCrypt,
 adapting an existing framework for ML-KEM. If Kaiburr becomes a suite, that

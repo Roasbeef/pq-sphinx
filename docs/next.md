@@ -37,8 +37,13 @@ against an implementation-independent source.
 
 Step 1 of the formal plan is done: a hand-written Lean 4
 model of the packet algebra, with P1 (round trip), P2 (filler) and P3
-(parser safety) proven and the model checked against all three test
-vectors. `make lean` builds it; `make check` does not, since it needs
+(parser safety) proven and the model checked against all four routes in
+the test vectors. Since 2026-12-08 the library also has the KEM as a
+structure with laws (`Kem.lean`, `KemPacket.lean`): P1 is proven from
+encapsulation to decapsulation over any KEM whose encapsulations round
+trip, and the hybrid of two perfectly correct KEMs is proven perfectly
+correct for any combiner. ML-KEM and Kaiburr are not perfectly correct, so
+they get the conditional form. `make lean` builds it; `make check` does not, since it needs
 `elan`. These are functional properties. Nothing about the scheme's
 security is proven. See [formal/lean/README.md](formal/lean/README.md).
 

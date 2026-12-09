@@ -1,8 +1,8 @@
 ---
 title: Hybrid KEMs
 type: concept
-updated: 2026-12-05
-sources: [kem/hybrid.go, kem/dhkem.go, kem/kem_test.go, docs/raw/2026-12-05-eprint-papers.md]
+updated: 2026-12-08
+sources: [docs/formal/lean/PqSphinx/Kem.lean, kem/hybrid.go, kem/dhkem.go, kem/kem_test.go, docs/raw/2026-12-05-eprint-papers.md]
 ---
 
 # Hybrid KEMs
@@ -92,4 +92,12 @@ half leaves the hybrid secure is the combiner's theorem, taken on citation.
 three-way combination such as a curve, ML-KEM and a second lattice scheme can
 be built by nesting. Nesting applies the two-way combiner twice. That is not
 the same computation as Stainton's three-KEM Algorithm 17, and nobody here
-has checked that the proof covers it. None of the named schemes nests.
+has checked that the security proof covers it. None of the named schemes
+nests.
+
+Functional correctness of nesting is proven. In the
+[Lean model](../../formal/lean/README.md), `hybridCorrect` shows that the
+hybrid of two perfectly correct KEMs is perfectly correct for any combiner,
+and its result can be an argument to itself. The lattice schemes are not
+perfectly correct, so for them the statement is conditional on each
+encapsulation round tripping (`hybrid_roundTrips`).
