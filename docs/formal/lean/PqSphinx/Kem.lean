@@ -16,13 +16,18 @@ Correctness is kept apart from the structure, in two forms.
 * `CorrectKEM` extends `KEM` with the law that every encapsulation to a
   derived key pair round trips.
 
-The split is deliberate. ML-KEM and Kaiburr are not perfectly correct: FIPS
-203 gives a decapsulation failure rate of about `2^-164.8` for ML-KEM-768, so
-no proof of the `correct` field exists for them and they are not `CorrectKEM`
-values. The packet theorems are therefore stated over a plain `KEM` with a
-`RoundTrips` hypothesis for each hop, which is the event a probability
-argument covers, and specialized to `CorrectKEM` where no hypothesis is
-needed. A Diffie-Hellman KEM is perfectly correct.
+The split is deliberate. ML-KEM and Kaiburr are specified with a nonzero
+decapsulation failure rate, which FIPS 203 gives as about `2^-164.8` for
+ML-KEM-768, so no proof of the `correct` field is known for them and they
+are not offered as `CorrectKEM` values. The packet theorems are therefore
+stated over a plain `KEM` with a `RoundTrips` hypothesis for each hop, which
+is the event a probability argument covers, and specialized to `CorrectKEM`
+where no hypothesis is needed. `KemDH.lean` shows a Diffie-Hellman KEM over
+an abstract group is a `CorrectKEM`.
+
+Every hybrid the Go code defines pairs a Diffie-Hellman KEM with ML-KEM, so
+none of them is a `CorrectKEM`. They are covered by `hybrid_roundTrips` and
+the conditional packet theorem, not by `hybridCorrect`.
 
 Nothing here is about security. These are functional laws.
 -/

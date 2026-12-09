@@ -7,3 +7,4 @@ import PqSphinx.Safety
 import PqSphinx.Kem
 import PqSphinx.KemPacket
 import PqSphinx.KemExample
+import PqSphinx.KemDH

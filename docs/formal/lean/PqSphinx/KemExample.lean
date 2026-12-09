@@ -98,6 +98,39 @@ private def nested : CorrectKEM :=
   | some (_, sk) => nested.decaps sk [1, 2, 3, 4, 5] = none
   | none => false
 
+/-- A toy key schedule for the packet example. -/
+private def toySchedule : KeySchedule where
+  ks := fun ss i => (ss.foldl (· + ·) 7) * 31 + i.toUInt8
+  mac := fun ss c r => [1 + (ss ++ c ++ r).foldl (· + ·) 0, 5, 9]
+
+private def toyK : CorrectKEM :=
+  hybridCorrect (padKEM 2) (padKEM 3) (splitKey toyPrf [0xAA])
+
+private def toyGeometry : Geometry := ⟨40, 5, 3, bigSize⟩
+
+private def toyKeys : List (toyK.PublicKey × toyK.SecretKey) :=
+  [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10], [11, 12, 13, 14, 15]].filterMap toyK.keygen
+
+private def toyRoute : List (Target toyK.toKEM) :=
+  ((toyKeys.zip [[1, 1, 1, 1, 1], [2, 2, 2, 2, 2], [3, 3, 3, 3, 3]]).zip
+    [[0xA], [0xB, 0xC], [0xD]]).map fun ((kp, seed), pl) => ⟨kp.1, seed, pl⟩
+
+-- A three-hop packet over the hybrid is built and delivers its payloads.
+#guard
+  (match newPacket toyGeometry toyK.toKEM toySchedule (List.replicate 40 0x55) toyRoute with
+    | some p => deliverKEM toyGeometry toyK.toKEM toySchedule p (toyKeys.map Prod.snd)
+    | none => none) = some [[0xA], [0xB, 0xC], [0xD]]
+
+-- With a MAC that is always zero the tag hypothesis fails, and so does
+-- delivery: a forwarding hop takes itself for the last.
+#guard
+  (match newPacket toyGeometry toyK.toKEM { toySchedule with mac := fun _ _ _ => [0, 0, 0] }
+      (List.replicate 40 0x55) toyRoute with
+    | some p =>
+      deliverKEM toyGeometry toyK.toKEM { toySchedule with mac := fun _ _ _ => [0, 0, 0] } p
+        (toyKeys.map Prod.snd)
+    | none => none) = none
+
 #print axioms hybrid_roundTrips
 #print axioms hybridCorrect
 #print axioms deliverKEM_newPacket

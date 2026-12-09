@@ -455,6 +455,14 @@ the two packet theorems. `make lean` passed on 2026-12-08. ML-KEM and
 Kaiburr are not perfectly correct, so the packet theorem over a plain `KEM`
 takes a round-trip hypothesis per hop. Nothing here is about security.
 
+An independent review of the three files found no vacuous theorem and no
+mismatch with `kem/hybrid.go`, and four places where the text claimed more
+than the theorems give. Applied: the docs now say every Go hybrid is
+covered by the conditional form, `KemDH.lean` proves a Diffie-Hellman KEM
+over an abstract group is a `CorrectKEM` where the text had only asserted
+it, the header of `KemPacket.lean` lists what it leaves out, and
+`KemExample.lean` runs `newPacket` and `deliverKEM` by evaluation.
+
 Updated: formal/lean/README, formal/plan (the status header, which still
 said step 3 was plan only, and step 4), concepts/hybrid-kems, next, index.
 `formal/tamarin/README.md` said no make target ran the model; `make
