@@ -134,7 +134,10 @@ What that doesn't give you:
   integrity, payload secrecy, replay safety and failure attribution check
   out in a symbolic ProVerif model, and layer unlinkability and tail
   indistinguishability hold as equivalences in that kind of model on routes
-  of two and three hops. None of this says the scheme is secure.
+  of two and three hops. Since then the hybrid combiner is proven IND-CCA
+  if either half is, in EasyCrypt and in Lean over VCV-io, for classical
+  adversaries and a single challenge, and parts of the Go code are proven
+  against the Lean model with Goose. None of this says the scheme is secure.
 - No independent implementation has consumed `testdata/vectors.json`.
 - The secp256k1 and secp384k1 Diffie-Hellman paths are not constant time;
   the P-521 one uses the standard library's `crypto/ecdh`, whose backend
@@ -179,6 +182,9 @@ make check   # gofmt, vet, race tests with coverage, doc links
 make fuzz    # the fuzz targets
 make sizes   # the packet size tables
 make lean      # the Lean model and its proofs (needs elan)
+make goose     # Go functions against the Lean model (needs elan, builds Perennial)
+make easycrypt # the combiner's security proof (needs EasyCrypt)
+make vcvio     # the same proof in Lean (needs elan, fetches Mathlib)
 make proverif  # the ProVerif model (needs ProVerif)
 make proverif-step3  # the unlinkability games, about nine minutes
 make tamarin   # the Tamarin tagging model (needs tamarin-prover)

@@ -37,8 +37,10 @@ against an implementation-independent source.
 
 Step 1 of the formal plan is done: a hand-written Lean 4
 model of the packet algebra, with P1 (round trip), P2 (filler) and P3
-(parser safety) proven and the model checked against all four routes in
-the test vectors. Since 2026-12-08 the library also has the KEM as a
+(parser safety) proven. The model is checked against the Go code on 42
+routes and 327 hops, 39 single packets with `Process`'s verdict and 5 routes
+`NewPacket` refuses, with each HMAC computed in Lean; the keystream and the
+shared secrets are still supplied by the Go side. Since 2026-12-08 the library also has the KEM as a
 structure with laws (`Kem.lean`, `KemPacket.lean`): P1 is proven from
 encapsulation to decapsulation over any KEM whose encapsulations round
 trip, and the hybrid of two perfectly correct KEMs is proven perfectly
@@ -48,6 +50,22 @@ with a nonzero failure rate, so they and every hybrid in `kem.All()` get
 the conditional form. `make lean` builds it; `make check` does not, since it needs
 `elan`. These are functional properties. Nothing about the scheme's
 security is proven. See [formal/lean/README.md](formal/lean/README.md).
+
+Three more projects landed on 2026-12-08, each with its own make target
+that `make check` does not run. [formal/goose/](formal/goose/README.md)
+(`make goose`) proves the Go BigSize codec, `frameSize`, `xorBytes` and
+`generateFiller` against the Lean model with Goose and Perennial. The codec
+has no hypotheses beyond the package's proved initialized state, and
+`generateFiller` holds under two named contracts, for `deriveKey` and
+`keystream`. `Process` is next; it first needs the `kem`, `chacha20` and
+root type definitions translated, so that the generated struct instances
+are not `sorry`. [formal/easycrypt/](formal/easycrypt/README.md) (`make
+easycrypt`) and [formal/vcvio/](formal/vcvio/README.md) (`make vcvio`)
+each prove P9 for classical adversaries in the single-challenge game: the
+hybrid is IND-CCA if either half is, given that HMAC keyed by that half's
+secret is a PRF. The VCV-io project needs Mathlib, about 7.6 GB under
+`.lake`. Open on P9: many challenges per node key, the Diffie-Hellman KEM's
+own IND-CCA security, and quantum adversaries.
 
 Step 2 is done too: a ProVerif model of the header as a protocol, in which
 integrity (P4), payload secrecy (P5), replay safety (P8) and failure
@@ -170,7 +188,9 @@ These are the owner's calls. Nothing in the code presumes an answer.
   Whether the rumored result exists is open, and the secp384k1 hybrids
   stand as a hedge until it is settled.
 - **The combiner.** Split-key PRF, as in Stainton's paper, or a single-hash
-  combiner. Depends on the QROM question in the formal plan. Tracked in
+  combiner. The mechanized proofs use no random oracle, so for this combiner
+  the question is whether HMAC-SHA256 is a PRF against a quantum adversary
+  making classical queries. Tracked in
   <https://github.com/Roasbeef/pq-sphinx/issues/1>.
 - **Two details of route blinding.** The owner chose the delegated key
   (ADR-005). Still open: whether a cheaper second mechanism for paths given
