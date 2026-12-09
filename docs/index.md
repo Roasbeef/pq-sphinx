@@ -84,7 +84,7 @@ These are not wiki pages. They are maintained under their own rules.
 - [ProVerif route blinding model](formal/proverif/blinding/README.md): construction A of ADR-005 in the symbolic model, with secrecy, integrity, what a recipient can read, and identity hiding of a blinded hop, and three broken derivations.
 - [Unlinkability models](formal/proverif/unlinkability.md): layer unlinkability and tail indistinguishability as ProVerif equivalences on routes of two and three hops, with the broken variants that fail them.
 - [Tamarin tagging model](formal/tamarin/README.md): the adversary that flips bits of a field it cannot read, with XOR as a built-in theory.
-- [Decision records](adr/README.md): decisions whose consequences outlive the change that made them. Five so far.
+- [Decision records](adr/README.md): decisions whose consequences outlive the change that made them. Seven so far.
 - [next.md](next.md): the handoff. Where the tree is and what to do next.
 - [execution.md](execution.md): how work is planned, delegated and verified here.
 - [notebook.md](notebook.md): the dated lab notebook.
