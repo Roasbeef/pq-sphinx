@@ -1,7 +1,7 @@
 ---
 title: The filler
 type: concept
-updated: 2026-12-05
+updated: 2026-12-09
 sources: [packet.go, process.go, packet_test.go, docs/formal/lean/PqSphinx/Filler.lean, docs/formal/lean/README.md]
 ---
 
@@ -113,6 +113,6 @@ appends its own keystream at the back, and the invariant says the next
 hop's routing info already holds exactly that keystream there. The theorem
 holds for any keystream and any frame lengths that fit in R, and it needs
 nothing of the frame parser. The model also reproduces the filler of all
-three routes in `testdata/vectors.json`. It is a transcription, not an
+four routes in `testdata/vectors.json`. It is a transcription, not an
 extraction, so it shows the algorithm is right and the vectors show the Go
 agrees on those routes.

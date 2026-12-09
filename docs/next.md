@@ -1,14 +1,17 @@
 # Current handoff
 
-Written 2026-12-05 against `main` at `8772a50`, and brought current on
-2026-12-07 against `main` at `cdd1ecc`. The P-521 work below was committed
-after that, in `a84b82a` and `4c390a4`. `git status` is the check, do not
-assume. The P-521
-claims were checked on 2026-12-07; the rest were checked on 2026-12-05 and
-not re-baselined. Re-baseline them, do not carry them forward. The formal
-work of 2026-12-08, in two rounds, is recorded below; the second round was
-merged on the local branch `fv2-round` and its claims come from the four
-READMEs it touched.
+Written 2026-12-05 against `main` at `8772a50`, brought current on
+2026-12-07 against `main` at `cdd1ecc` (the P-521 work landed after that, in
+`a84b82a` and `4c390a4`), and linted on 2026-12-09 against `main` at
+`ec26be5`, the merge of the second formal round (pull requests 8 and 14).
+`git status` is the check, do not assume. On 2026-12-09 `make check` passed
+and gave the coverage figures below, and the document links, the counts of
+schemes, decision records and test vector routes, and the make targets were
+compared with the tree. The formal claims come from the READMEs under
+`docs/formal/` and were not rerun, since none of the slow formal gates was
+run in that pass. The remaining claims were last checked on 2026-12-05 or
+2026-12-07. Re-baseline them, do not carry them forward. The formal work of
+2026-12-08, in two rounds, is recorded below.
 
 ## Where it is
 
@@ -23,7 +26,7 @@ Bitcoin base-layer upgrade proposal picks P-521 as its curve. A packet is built 
 
 `make check` passes: gofmt, vet, `go test -race -count=1 ./...` and then
 `go test -count=1 -cover ./...` (93.8% of statements in the root package,
-95.6% in `kem` on 2026-12-07), and the doc link check. The two test commands are separate
+95.6% in `kem` on 2026-12-09), and the doc link check. The two test commands are separate
 because the race detector with coverage counters exceeded the ten-minute
 timeout on the lattice tests; see [execution.md](execution.md).
 Twenty-second runs of `FuzzProcess` and `FuzzFrame` found nothing.
@@ -348,9 +351,11 @@ that already exist and changes no decision, so it ranks below these.
    for a hop after the first is not all zero (a zero `next_hmac` ends the
    route; about `2^-256` per hop). What is not proven or not modelled: the
    model is hand-written, not extracted, so nothing ties it to the Go
-   mechanically; the HMAC's inputs, the KEM, key derivation, the version
-   byte, `DecodePacket` and the failure path are outside it; and nothing
-   about an adversary is modelled. The vector check takes each hop's HMAC
+   mechanically except through the Goose proofs below and the differential
+   check; the HMAC's inputs, the key derivation, the version byte and
+   `DecodePacket` are outside this model of the packet algebra (the KEM and
+   the failure path were modelled later, in `Kem.lean` and `Failure.lean`);
+   and nothing about an adversary is modelled. The vector check takes each hop's HMAC
    from its packet and recovers the padding from the final hop, and the
    vectors exercise only the one-byte BigSize form.
 3. **Goose and Perennial spike.** Perennial
@@ -358,9 +363,10 @@ that already exist and changes no decision, so it ranks below these.
    with goose in the same repository translating Go source into a Lean
    model. That would let P1 to P3 be proved of the Go code itself and not
    of a transcription, and a proved triple for `Process` rules out panics.
-   Nothing has been tried. Start by running goose on `generateFiller`
-   alone, which is one small pure function, to learn whether goose accepts
-   this code. Perennial pins `leanprover/lean4:v4.36.0`, which is among the
+   When this item was written, on 2026-12-05, nothing had been tried, and
+   the plan was to start by running goose on `generateFiller` alone, one
+   small pure function, to learn whether goose accepts this code. It does;
+   see the result below. Perennial pins `leanprover/lean4:v4.36.0`, which is among the
    toolchains installed here. Its README says it has a crash semantics and
    a crash adequacy theorem but no crash program logic yet, which bears on
    the replay-log item below. All of this is from the README as read on
@@ -394,10 +400,11 @@ that already exist and changes no decision, so it ranks below these.
    derived KEM public key per hop. None of them changes the packet layout
    or the test vectors. The cost is one extra ciphertext in the onion per
    blinded hop, which takes Kaiburr-1792 from 20 hops to 17 on a route
-   ending in a three-hop blinded path. All of it is argued in prose and
-   computed from the size formula. Nothing is implemented, modelled or
-   measured, and trampoline was reasoned about from memory with no source
-   read. The owner chose that construction on 2026-12-05 (ADR-005). Next
+   ending in a three-hop blinded path. When the note was written, all of it
+   was argued in prose and computed from the size formula, with nothing
+   implemented, modelled or measured. It is modelled in ProVerif since (see
+   above); it is still not implemented, specified in the spec or measured,
+   and trampoline was reasoned about from memory with no source read. The owner chose that construction on 2026-12-05 (ADR-005). Next
    for this item: draft spec text for the blinded path encoding and the two
    fields that carry a path ciphertext, then a ProVerif variant with a
    blinded hop, since the claim that the recipient knowing a hop's derived
@@ -412,8 +419,8 @@ that already exist and changes no decision, so it ranks below these.
    about eight and a half minutes) and `make tamarin` rerun it; both passed
    on that date. Still open there: a second honest hop inside the
    equivalence games, XOR inside the equivalences, frames of different
-   lengths, routes longer than three hops, and the three TI results that
-   end without a trace. Before step 4 is
+   lengths, routes longer than three hops, and the TI results for the three
+   HMAC variants, which end without a trace. Before step 4 is
    scoped, read Camenisch and Lysyanskaya 2005 and Appendix E of Kuhn, Beck
    and Strufe first-hand; the plan currently has both second-hand.
 8. **Persistent replay log** with pruning, when there is an integration

@@ -1,26 +1,34 @@
 ---
 title: Security properties
 type: concept
-updated: 2026-12-08
+updated: 2026-12-09
 sources: [docs/formal/lean/README.md, docs/formal/proverif/README.md, docs/formal/easycrypt/README.md, packet.go, process.go, failure.go, kem/kem.go, kem/hybrid.go, kem/dhkem.go, packet_test.go, failure_test.go, kem/kem_test.go, docs/raw/2026-12-05-eprint-papers.md, docs/raw/2026-12-05-owner-direction.md]
 ---
 
 # Security properties
 
 What the format is meant to guarantee, and for each property how much support
-it has today. There are three levels: argued in prose, tested, and formally
-proven. As of 2026-12-05 only correctness has a proof, and it is functional:
-the round trip, the filler and parser safety (P1 to P3 of the plan) are
-proven in Lean over a hand-written model of the packet algebra
-([Lean model](../../formal/lean/README.md)). A fourth kind of evidence sits
-between testing and proof: integrity, payload secrecy, replay safety and
-failure attribution are checked symbolically in ProVerif over a model with
-ideal primitives ([ProVerif model](../../formal/proverif/README.md)). That is
-a statement about an abstraction, not a proof about the scheme, so no security
-property is at the third level. The
-[formal plan](../../formal/plan.md) describes how to get there, following the
+it has today. Four kinds of support appear: argued in prose, tested, checked
+in a model, and proven in a model. As of 2026-12-09 the functional properties
+have proofs over hand-written models: the round trip, the filler and parser
+safety (P1 to P3 of the plan) in Lean
+([Lean model](../../formal/lean/README.md)), and `Process` against the
+model's `peel` on the Go code itself, under named contracts
+([Goose proofs](../../formal/goose/README.md)). Integrity, payload secrecy,
+replay safety, failure attribution, layer unlinkability and tail
+indistinguishability are checked symbolically in ProVerif over models with
+ideal primitives ([header model](../../formal/proverif/README.md),
+[unlinkability](../../formal/proverif/unlinkability.md)). The hybrid's
+robustness is bounded in EasyCrypt and in Lean over VCV-io for classical
+adversaries, and integrity and payload secrecy are bounded the same way for
+one hop with one honest packet. Each of these is a statement about a model
+and its stated assumptions, not a proof about the scheme, so no security
+property of the whole format is proven. The
+[formal plan](../../formal/plan.md) describes the rest, following the
 owner's direction to use tools such as Lean, P, PlusCal and ProVerif
-([owner direction](../sources/owner-direction.md)).
+([owner direction](../sources/owner-direction.md)), and
+[one page](../formal-verification.md) lists every result in this repository
+and its siblings with its limits.
 
 ## No proof to inherit
 
@@ -41,8 +49,8 @@ the ways listed on the [KEM Sphinx](kem-sphinx.md) page.
 | Integrity | A hop releases no routing data from a modified packet | Tested for single-bit changes, argued in general. Checked symbolically in ProVerif over a model with ideal primitives. For one hop and one honest packet, bounded in EasyCrypt for classical adversaries by the KEM, key derivation and MAC advantages ([one honest hop](../../formal/easycrypt/README.md#one-honest-hop)) |
 | Context binding | A packet is rejected under different associated data, at a different hop, or relabelled as another version | Tested. The associated-data case is checked symbolically in ProVerif over a model with ideal primitives |
 | Replay detection | A hop can recognize a packet it has processed | Tested, given a correct log. Checked symbolically in ProVerif over a model with ideal primitives, with the log as an assumption |
-| Link unlinkability | An observer of two links cannot match an incoming packet to an outgoing one by content | Argued. One weak test |
-| Route-length hiding | A hop learns nothing about its position or the route length beyond what BOLT 4 leaks | Argued. One test of the padding |
+| Link unlinkability | An observer of two links cannot match an incoming packet to an outgoing one by content | Tested weakly: no window of a forwarded packet matches the incoming one. Checked as layer unlinkability, an equivalence in ProVerif over ideal primitives, on routes of two and three hops with one honest hop ([unlinkability](../../formal/proverif/unlinkability.md#the-games)). Not computational, not at more than three hops, not with frames of different lengths |
+| Route-length hiding | A hop learns nothing about its position or the route length beyond what BOLT 4 leaks | One test of the padding. Checked as tail indistinguishability, an equivalence in ProVerif over ideal primitives, with a corrupt final hop on routes of two and three hops, where zero padding is shown to fail ([unlinkability](../../formal/proverif/unlinkability.md#route-length-hiding-p7)). That the random padding and the keystream filler look alike for frames of different lengths rests on the stream cipher being a PRG and is argued, not modelled |
 | Confidentiality of payloads | Only the addressed hop reads its payload | Argued. Checked symbolically in ProVerif over a model with ideal primitives. For one hop and one honest packet, bounded in EasyCrypt for classical adversaries by the KEM, key derivation and stream advantages |
 | Post-quantum security | The above hold against a quantum attacker | Argued, conditional on the KEM |
 | Hybrid robustness | A hybrid holds if either half does | Machine checked for classical adversaries over a model of the combiner, in EasyCrypt and in Lean over VCV-io, assuming the halves' own IND-CCA security and HMAC as a PRF ([hybrid KEMs](hybrid-kems.md)) |
@@ -55,8 +63,19 @@ bytes. The replay log is an assumption (a tag is recorded by at most one run of
 the hop), so the replay result says only that the forward is guarded by the
 log. Malleability of the stream cipher is partial: the adversary can replace a
 field whose contents it knows, one layer deep, but flipping bits of an unknown
-field is not expressed. The model says nothing about a quantum adversary or
-about unlinkability, which is a later step of the plan.
+field is not expressed. The model says nothing about a quantum adversary. Unlinkability is not in it;
+it has its own models, whose limits are below.
+
+The unlinkability models state layer unlinkability (five games) and tail
+indistinguishability (three games) as ProVerif equivalences, with one
+challenge, one honest hop and routes of two and three hops. The routing info
+is four equal slots, so frame lengths and BigSize are absent. The adversary
+can replace a slot but cannot XOR a chosen difference into it, which the
+[Tamarin model](../../formal/tamarin/README.md) covers for integrity only. The
+primitives are ideal, and timing, dropping and probing are left out. The
+tail results for the three broken HMAC variants end "cannot be proved" with
+no trace, which says nothing either way. Nothing here is a computational bound
+for P6 or P7; that is step 4 of the plan and is not done.
 
 ## Notes on each
 
@@ -68,7 +87,7 @@ the tag of each packet built for a hop after the first is not all zero; a
 zero `next_hmac` marks the final hop, so such a tag would end the route
 early, with probability about `2^-256` per forwarding hop for HMAC-SHA256
 under a key the attacker does not know. The model is a hand transcription of the Go code, and
-it reproduces the three committed vectors.
+it reproduces the four committed routes.
 
 **Integrity.** `TestTamperingIsDetected` flips one bit at every thirteenth
 byte of a packet and at its last byte, at the first hop and at a later hop,
