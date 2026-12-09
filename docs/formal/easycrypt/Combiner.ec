@@ -53,15 +53,59 @@ op dec2 : sk2 -> ct2 -> key option.
 (* The PRF behind the combiner. In the Go code it is HMAC-SHA256 keyed by a
    half's secret over label || index || ct1 || ct2. The label is the same
    constant in every call, so it is left out of the input type: it changes
-   which function F is, not the shape of the argument. The index is kept as
-   an int, 1 or 2 as in the code. *)
+   which function F is, not the shape of the argument. *)
 type prfin = int * (ct1 * ct2).
 
 op F : key -> prfin -> key.
 
-(* The combiner of hybrid.go's combine method. *)
+(* What each half's PRF call is applied to. The proofs are written for any
+   choice of these two functions, and each target lemma assumes only that
+   the secure half's input separates ciphertexts that share that half
+   (the hypotheses in1_sep and in2_sep of the proof files). The Go combiner, which
+   feeds both PRFs the whole ciphertext with an index, is go_in1 and
+   go_in2; the lemmas go_in1_sep and go_in2_sep show it meets both
+   conditions. *)
+op in1 : ct1 * ct2 -> prfin.
+op in2 : ct1 * ct2 -> prfin.
+
+(* The combiner of hybrid.go's combine method, over in1 and in2. *)
 op comb (s1 s2 : key) (c : ct1 * ct2) : key =
-  Key.(+^) (F s1 (1, c)) (F s2 (2, c)).
+  Key.(+^) (F s1 (in1 c)) (F s2 (in2 c)).
+
+(* The Go combiner: both ciphertexts in both inputs, index 1 and 2. *)
+op go_in1 (c : ct1 * ct2) : prfin = (1, c).
+op go_in2 (c : ct1 * ct2) : prfin = (2, c).
+
+lemma go_in1_sep (c c' : ct1 * ct2) :
+  c.`1 = c'.`1 => c <> c' => go_in1 c <> go_in1 c'.
+proof. by rewrite /go_in1. qed.
+
+lemma go_in2_sep (c c' : ct1 * ct2) :
+  c.`2 = c'.`2 => c <> c' => go_in2 c <> go_in2 c'.
+proof. by rewrite /go_in2. qed.
+
+(* Stainton's two-KEM combiner (Algorithm 16 of Post Quantum Sphinx): each
+   PRF sees only the other half's ciphertext. The unused slot is filled
+   with a fixed value. It meets the same conditions. *)
+op cross_in1 (c : ct1 * ct2) : prfin = (1, (witness, c.`2)).
+op cross_in2 (c : ct1 * ct2) : prfin = (2, (c.`1, witness)).
+
+lemma cross_in1_sep (c c' : ct1 * ct2) :
+  c.`1 = c'.`1 => c <> c' => cross_in1 c <> cross_in1 c'.
+proof. by rewrite /cross_in1; case: c c' => [a b] [a' b'] /= ->. qed.
+
+lemma cross_in2_sep (c c' : ct1 * ct2) :
+  c.`2 = c'.`2 => c <> c' => cross_in2 c <> cross_in2 c'.
+proof. by rewrite /cross_in2; case: c c' => [a b] [a' b'] /= ->. qed.
+
+(* Each PRF seeing only its own half's ciphertext does not: two ciphertexts
+   with the same first half and different second halves get the same first
+   input. XorAttack.ec turns this into an attack. *)
+op own_in1 (c : ct1 * ct2) : prfin = (1, (c.`1, witness)).
+
+lemma own_in1_not_sep (a : ct1) (b b' : ct2) :
+  b <> b' => own_in1 (a, b) = own_in1 (a, b').
+proof. by rewrite /own_in1. qed.
 
 (* Hybrid decapsulation: both halves must succeed, as in Decapsulate. *)
 op hdec (sk : sk1 * sk2) (c : ct1 * ct2) : key option =

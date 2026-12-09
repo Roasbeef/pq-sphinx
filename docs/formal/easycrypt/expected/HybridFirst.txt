@@ -3,6 +3,7 @@
 lemma hybrid_cca_first:
   forall (A(O : KEMH.Oracles_CCA) <:
            INDH.Adv_INDCCA{-KEM1.O_CCA2_Default, -KEMH.O_CCA2_Default, -RFt.RF, -PRFF.PRF, -B1V, -C1V}),
+    (forall (c c' : ct1 * ct2), c.`1 = c'.`1 => c <> c' => in1 c <> in1 c') =>
     (forall (pk : pk1) (sk : sk1) (s : key) (c : ct1),
        (pk, sk) \in kg1 => (s, c) \in enc1 pk => dec1 sk c = Some s) =>
     forall &m,
@@ -26,6 +27,7 @@ lemma hybrid_cca_first:
 lemma hybrid_cca_first_delta:
   forall (A(O : KEMH.Oracles_CCA) <:
            INDH.Adv_INDCCA{-KEM1.O_CCA2_Default, -KEMH.O_CCA2_Default, -RFt.RF, -PRFF.PRF, -B1V, -C1V}),
+    (forall (c c' : ct1 * ct2), c.`1 = c'.`1 => c <> c' => in1 c <> in1 c') =>
     (forall (O <: KEMH.Oracles_CCA{-A}),
        islossless O.decaps => islossless A(O).distinguish) =>
     is_lossless kg2 =>

@@ -88,8 +88,8 @@ module C2D (O : PRFt.PRF_Oracles) : KEMH.Oracles_CCA = {
     if (c <> C2V.cs) {
       if (c.`2 = C2V.c2s) {
         if (dec1 C2V.sk1 c.`1 <> None) {
-          y <@ O.f((2, c));
-          r <- Some (Key.(+^) (F (oget (dec1 C2V.sk1 c.`1)) (1, c)) y);
+          y <@ O.f(in2 c);
+          r <- Some (Key.(+^) (F (oget (dec1 C2V.sk1 c.`1)) (in1 c)) y);
         }
       } else {
         r <- hdec (C2V.sk1, C2V.sk2) c;
@@ -111,8 +111,8 @@ module C2 (M : Mode) (A : INDH.Adv_INDCCA) (O : PRFt.PRF_Oracles) = {
     C2V.sk2 <- r2.`2;
     C2V.c2s <- e2.`2;
     C2V.cs <- (e1.`2, e2.`2);
-    y <@ O.f((2, C2V.cs));
-    k0 <@ M.ch(Key.(+^) (F e1.`1 (1, C2V.cs)) y);
+    y <@ O.f(in2 C2V.cs);
+    k0 <@ M.ch(Key.(+^) (F e1.`1 (in1 C2V.cs)) y);
     b' <@ A(C2D(O)).distinguish((r1.`1, r2.`1), k0, C2V.cs);
     return b';
   }
@@ -156,6 +156,23 @@ qed.
 
 end section Generic.
 
+end section.
+
+(* ---------------------------------------------------------------------- *)
+(* The last hop, the only step that needs in2_sep. *)
+section.
+
+declare module A <: INDH.Adv_INDCCA {
+  -KEMH.O_CCA2_Default, -KEM2.O_CCA2_Default,
+  -B2V, -C2V, -RFt.RF, -PRFF.PRF
+}.
+
+(* The secure half's PRF input separates ciphertexts that share that half.
+   go_in2_sep and cross_in2_sep in Combiner.ec discharge it for the Go
+   combiner and for Stainton's. *)
+declare axiom in2_sep (c c' : ct1 * ct2) :
+  c.`2 = c'.`2 => c <> c' => in2 c <> in2 c'.
+
 (* Once the second PRF is a random function, the challenge key is a fresh
    uniform key, for the reason given at hop_rf in HybridFirst.ec. *)
 lemma hop_rf2 &m :
@@ -169,19 +186,19 @@ wp.
 call (_:
   ={C2V.sk1, C2V.sk2, C2V.c2s, C2V.cs} /\
   C2V.c2s{1} = C2V.cs{1}.`2 /\
-  forall x, x <> (2, C2V.cs{1}) => RFt.RF.m{1}.[x] = RFt.RF.m{2}.[x]).
+  forall x, x <> (in2 C2V.cs{1}) => RFt.RF.m{1}.[x] = RFt.RF.m{2}.[x]).
 + proc; inline *; sp.
   if => //.
   if => //; last by auto.
   if => //.
-  sp; if; first by move=> /> /#.
+  sp; if; first by move=> /> &1 &2 inv *; smt(in2_sep).
   + auto => /> &1 &2 inv _ _ _ _ r _.
     rewrite !get_set_sameE /= => x0 hx0.
-    by rewrite !get_setE; case: (x0 = (2, c{2})) => // _; exact: inv.
-  by auto => />; smt().
+    by rewrite !get_setE; case: (x0 = (in2 c{2})) => // _; exact: inv.
+  by auto => /> &1 &2 inv *; smt(in2_sep).
 wp.
-rnd (fun r => Key.(+^) (F e1{1}.`1 (1, C2V.cs{1})) r)
-    (fun r => Key.(+^) (F e1{1}.`1 (1, C2V.cs{1})) r).
+rnd (fun r => Key.(+^) (F e1{1}.`1 (in1 C2V.cs{1})) r)
+    (fun r => Key.(+^) (F e1{1}.`1 (in1 C2V.cs{1})) r).
 wp; rnd{2}; wp; rnd; rnd; rnd; rnd; auto => />.
 move=> r1 _ e1 _ r2 _ e2 _ r0 _; split => [kR _ | _ rL _]; first by rewrite xorK2l.
 by rewrite xorK2l /=; smt(get_setE).
@@ -199,6 +216,12 @@ declare module A <: INDH.Adv_INDCCA {
 }.
 
 (* The second KEM is perfectly correct. *)
+(* The secure half's PRF input separates ciphertexts that share that half.
+   go_in2_sep and cross_in2_sep in Combiner.ec discharge it for the Go
+   combiner and for Stainton's. *)
+declare axiom in2_sep (c c' : ct1 * ct2) :
+  c.`2 = c'.`2 => c <> c' => in2 c <> in2 c'.
+
 declare axiom dec2_correct (pk : pk2) (sk : sk2) (s : key) (c : ct2) :
   (pk, sk) \in kg2 => (s, c) \in enc2 pk => dec2 sk c = Some s.
 
@@ -250,7 +273,7 @@ lemma hybrid_cca_second &m :
 proof.
 rewrite (Hyb_real A &m) (Hyb_rand A &m) (hop_kem2 RealKey &m) (hop_kem2 RandKey &m).
 rewrite (hop_prf2 A RealKey &m) (hop_prf2 A RandKey &m).
-have := hop_rf2 A &m.
+have := hop_rf2 A in2_sep &m.
 smt().
 qed.
 
@@ -271,6 +294,12 @@ declare module A <: INDH.Adv_INDCCA {
   -KEMH.O_CCA2_Default, -KEM2.O_CCA2_Default,
   -B2V, -C2V, -RFt.RF, -PRFF.PRF
 }.
+
+(* The secure half's PRF input separates ciphertexts that share that half.
+   go_in2_sep and cross_in2_sep in Combiner.ec discharge it for the Go
+   combiner and for Stainton's. *)
+declare axiom in2_sep (c c' : ct1 * ct2) :
+  c.`2 = c'.`2 => c <> c' => in2 c <> in2 c'.
 
 declare axiom A_ll (O <: KEMH.Oracles_CCA {-A}) :
   islossless O.decaps => islossless A(O).distinguish.
@@ -399,7 +428,7 @@ have := kem2_close RealKey real_ll &m.
 have := kem2_close RandKey rand_ll &m.
 rewrite (Hyb_real A &m) (Hyb_rand A &m).
 rewrite (hop_prf2 A RealKey &m) (hop_prf2 A RandKey &m).
-have := hop_rf2 A &m.
+have := hop_rf2 A in2_sep &m.
 smt().
 qed.
 

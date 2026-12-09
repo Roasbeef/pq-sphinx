@@ -95,8 +95,8 @@ module C1D (O : PRFt.PRF_Oracles) : KEMH.Oracles_CCA = {
     if (c <> C1V.cs) {
       if (c.`1 = C1V.c1s) {
         if (dec2 C1V.sk2 c.`2 <> None) {
-          y <@ O.f((1, c));
-          r <- Some (Key.(+^) y (F (oget (dec2 C1V.sk2 c.`2)) (2, c)));
+          y <@ O.f(in1 c);
+          r <- Some (Key.(+^) y (F (oget (dec2 C1V.sk2 c.`2)) (in2 c)));
         }
       } else {
         r <- hdec (C1V.sk1, C1V.sk2) c;
@@ -118,8 +118,8 @@ module C1 (M : Mode) (A : INDH.Adv_INDCCA) (O : PRFt.PRF_Oracles) = {
     C1V.sk2 <- r2.`2;
     C1V.c1s <- e1.`2;
     C1V.cs <- (e1.`2, e2.`2);
-    y <@ O.f((1, C1V.cs));
-    k0 <@ M.ch(Key.(+^) y (F e2.`1 (2, C1V.cs)));
+    y <@ O.f(in1 C1V.cs);
+    k0 <@ M.ch(Key.(+^) y (F e2.`1 (in2 C1V.cs)));
     b' <@ A(C1D(O)).distinguish((r1.`1, r2.`1), k0, C1V.cs);
     return b';
   }
@@ -163,11 +163,28 @@ qed.
 
 end section Generic.
 
+end section.
+
+(* ---------------------------------------------------------------------- *)
+(* The last hop, the only step that needs in1_sep. *)
+section.
+
+declare module A <: INDH.Adv_INDCCA {
+  -KEMH.O_CCA2_Default, -KEM1.O_CCA2_Default,
+  -B1V, -C1V, -RFt.RF, -PRFF.PRF
+}.
+
+(* The secure half's PRF input separates ciphertexts that share that half.
+   go_in1_sep and cross_in1_sep in Combiner.ec discharge it for the Go
+   combiner and for Stainton's. *)
+declare axiom in1_sep (c c' : ct1 * ct2) :
+  c.`1 = c'.`1 => c <> c' => in1 c <> in1 c'.
+
 (* Once the first PRF is a random function, the challenge key is that
    function at the challenge ciphertext XORed with something the adversary
    could compute. No decapsulation query reaches the function at that point,
    since the oracle refuses the challenge ciphertext and the first PRF is
-   only queried at (1, c) for the query c. So that value is a fresh uniform
+   only queried at in1 c for the query c. So that value is a fresh uniform
    key, and the XOR with it is too: the real and fresh modes coincide. *)
 lemma hop_rf &m :
   Pr[PRFt.IND(RFt.RF, C1(RealKey, A)).main() @ &m : res]
@@ -180,19 +197,19 @@ wp.
 call (_:
   ={C1V.sk1, C1V.sk2, C1V.c1s, C1V.cs} /\
   C1V.c1s{1} = C1V.cs{1}.`1 /\
-  forall x, x <> (1, C1V.cs{1}) => RFt.RF.m{1}.[x] = RFt.RF.m{2}.[x]).
+  forall x, x <> (in1 C1V.cs{1}) => RFt.RF.m{1}.[x] = RFt.RF.m{2}.[x]).
 + proc; inline *; sp.
   if => //.
   if => //; last by auto.
   if => //.
-  sp; if; first by move=> /> /#.
+  sp; if; first by move=> /> &1 &2 inv *; smt(in1_sep).
   + auto => /> &1 &2 inv _ _ _ _ r _.
     rewrite !get_set_sameE /= => x0 hx0.
-    by rewrite !get_setE; case: (x0 = (1, c{2})) => // _; exact: inv.
-  by auto => />; smt().
+    by rewrite !get_setE; case: (x0 = (in1 c{2})) => // _; exact: inv.
+  by auto => /> &1 &2 inv *; smt(in1_sep).
 wp.
-rnd (fun r => Key.(+^) r (F e2{1}.`1 (2, C1V.cs{1})))
-    (fun r => Key.(+^) r (F e2{1}.`1 (2, C1V.cs{1}))).
+rnd (fun r => Key.(+^) r (F e2{1}.`1 (in2 C1V.cs{1})))
+    (fun r => Key.(+^) r (F e2{1}.`1 (in2 C1V.cs{1}))).
 wp; rnd{2}; wp; rnd; rnd; rnd; rnd; auto => />.
 move=> r1 _ e1 _ r2 _ e2 _ r0 _; split => [kR _ | _ rL _]; first by rewrite xorK2.
 by rewrite xorK2 /=; smt(get_setE).
@@ -211,6 +228,12 @@ declare module A <: INDH.Adv_INDCCA {
 
 (* The first KEM is perfectly correct: an honestly generated key always
    decapsulates back. README.md says which KEMs meet this. *)
+(* The secure half's PRF input separates ciphertexts that share that half.
+   go_in1_sep and cross_in1_sep in Combiner.ec discharge it for the Go
+   combiner and for Stainton's. *)
+declare axiom in1_sep (c c' : ct1 * ct2) :
+  c.`1 = c'.`1 => c <> c' => in1 c <> in1 c'.
+
 declare axiom dec1_correct (pk : pk1) (sk : sk1) (s : key) (c : ct1) :
   (pk, sk) \in kg1 => (s, c) \in enc1 pk => dec1 sk c = Some s.
 
@@ -264,7 +287,7 @@ lemma hybrid_cca_first &m :
 proof.
 rewrite (Hyb_real A &m) (Hyb_rand A &m) (hop_kem RealKey &m) (hop_kem RandKey &m).
 rewrite (hop_prf A RealKey &m) (hop_prf A RandKey &m).
-have := hop_rf A &m.
+have := hop_rf A in1_sep &m.
 smt().
 qed.
 
@@ -284,6 +307,12 @@ declare module A <: INDH.Adv_INDCCA {
   -KEMH.O_CCA2_Default, -KEM1.O_CCA2_Default,
   -B1V, -C1V, -RFt.RF, -PRFF.PRF
 }.
+
+(* The secure half's PRF input separates ciphertexts that share that half.
+   go_in1_sep and cross_in1_sep in Combiner.ec discharge it for the Go
+   combiner and for Stainton's. *)
+declare axiom in1_sep (c c' : ct1 * ct2) :
+  c.`1 = c'.`1 => c <> c' => in1 c <> in1 c'.
 
 declare axiom A_ll (O <: KEMH.Oracles_CCA {-A}) :
   islossless O.decaps => islossless A(O).distinguish.
@@ -400,7 +429,7 @@ have := kem1_close RealKey real_ll &m.
 have := kem1_close RandKey rand_ll &m.
 rewrite (Hyb_real A &m) (Hyb_rand A &m).
 rewrite (hop_prf A RealKey &m) (hop_prf A RandKey &m).
-have := hop_rf A &m.
+have := hop_rf A in1_sep &m.
 smt().
 qed.
 
