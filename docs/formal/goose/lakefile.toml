@@ -1,0 +1,23 @@
+name = "pqgoose"
+defaultTargets = ["PqGoose"]
+
+# Perennial: Goose's Go semantics and its Iris program logic, at the commit
+# the checked-in translation was made with. Perennial has no build cache, so
+# the first build compiles its imported modules from source.
+[[require]]
+name = "perennial"
+git = "https://github.com/mit-pdos/perennial"
+rev = "61b3c582c99d3912f7c03587e813dab141ee12b7"
+
+# The hand-written Lean model the Go triples are stated against, used in
+# place rather than copied.
+[[require]]
+name = "pqsphinx"
+path = "../lean"
+
+# The checked-in Goose translation (PqGoose/Code) and the proofs about it.
+[[lean_lib]]
+name = "PqGoose"
+
+[leanOptions]
+linter.unusedSectionVars = false

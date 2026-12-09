@@ -1,12 +1,17 @@
 # Gates for this repository. docs/execution.md says when to run which.
 
-.PHONY: check fmt-check vet test race fuzz bench sizes vectors doc-check lean lean-vectors proverif proverif-step3 tamarin
+.PHONY: check fmt-check vet test race fuzz bench sizes vectors doc-check lean lean-vectors goose proverif proverif-step3 tamarin
 
 # The full gate. Run before calling any change done.
 check: fmt-check vet race doc-check
 
+# Lake's dependency checkouts under .lake (Perennial, for make goose) hold Go
+# and Markdown files that are not this repository's, so the gates skip them.
+GOFILES = find . -name '*.go' -not -path '*/.lake/*'
+
 fmt-check:
-	@test -z "$$(gofmt -l .)" || (gofmt -l . && echo "gofmt needed" && exit 1)
+	@test -z "$$($(GOFILES) | xargs gofmt -l)" || \
+		($(GOFILES) | xargs gofmt -l && echo "gofmt needed" && exit 1)
 
 vet:
 	go vet ./...
@@ -53,6 +58,14 @@ lean:
 # Rewrite the Lean model's vector data from testdata/vectors.json.
 lean-vectors:
 	go run ./docs/formal/lean/gen > docs/formal/lean/PqSphinxVectors/Data.lean
+
+# Check that the Goose translation of the root package is current, then build
+# the Go-level proofs against Perennial and the Lean model, including their
+# axiom audit. Needs Go and elan; not part of check or lean. The first build
+# compiles Perennial from source (docs/formal/goose/README.md).
+goose:
+	@bash docs/formal/goose/gen.sh
+	cd docs/formal/goose && lake build
 
 # Run every variant of the ProVerif model and compare the results with the
 # expected files. Needs ProVerif; not part of check. Takes about two minutes.
