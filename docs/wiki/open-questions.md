@@ -113,13 +113,14 @@ answer.
 
 ## Things not built
 
-**Parameter bound in `Params.Validate`.**
-[Issue 11](https://github.com/Roasbeef/pq-sphinx/issues/11) records that
-`Params.Validate` accepts a `RoutingInfoSize` near `math.MaxInt64`, for which
-the packet size sum wraps negative in Go `int` arithmetic. The parameters
-come from the caller and not from the wire. This is a code question and not a
-design one; it is listed here because the Goose proof of `Process` carries the
-hypothesis `hbound` on its account. Open, and the code is unchanged.
+**The parameter bound in the Goose proof.**
+[Issue 11](https://github.com/Roasbeef/pq-sphinx/issues/11) recorded that
+`Params.Validate` accepted a `RoutingInfoSize` near `math.MaxInt64`, for which
+the packet size sum wraps negative in Go `int` arithmetic. The Go code was
+fixed on 2026-12-09: `Validate` rejects a `RoutingInfoSize` above
+`MaxPacketSize` before the sum, and a test fails without that case. What
+stays open is the proof: the Goose theorem for `Process` still assumes the
+bound as the hypothesis `hbound`, because `Validate` is not translated.
 
 **Kaiburr hybrids and Kaiburr's remaining checks.** [Kaiburr](schemes/kaiburr.md)
 is implemented in Go and matches the authors' reference program for the first

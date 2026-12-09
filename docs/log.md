@@ -568,3 +568,15 @@ README's check list gained `make proverif-blinding`.
 Found and left alone: the spec was not touched. The `unlinkability.md` and
 `proverif/README.md` pages were not edited, since they match their expected
 files.
+
+## [2026-12-09] change | Params.Validate bounds the routing info size
+
+`Params.Validate` gained one case, before the packet size sum: a
+`RoutingInfoSize` above `MaxPacketSize` is refused. Without it a size near
+`math.MaxInt64` made the sum wrap negative and `Validate` returned nil
+(issue 11). `TestParamsValidate` gained three sizes; it was run before the
+fix and failed on `math.MaxInt64 - 40`, as the issue reports. No bytes on the
+wire change and the vectors were not regenerated. The Goose proof was not
+touched and still assumes `hbound`; `formal/goose/README.md`, `formal/plan.md`,
+`next.md`, `wiki/formal-verification.md` and `wiki/open-questions.md` now say
+that the code is fixed and the hypothesis remains. `make goose` was not rerun.

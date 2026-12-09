@@ -305,7 +305,7 @@ What the theorem assumes, all as named hypotheses and none as an axiom:
 | `DeriveKeyContract`, `StreamContract`, `PacketHMACContract`, `HmacEqualContract` | The contracts in the table above. | The bodies are HMAC-SHA256 and ChaCha20, which are not translated. |
 | `SchemeContract` | The two `kem.Scheme` methods, for the interface value the parameters hold. | The KEM implementations import packages Goose rejects. |
 | `ValidateContract`, with `valid pv → 41 ≤ RoutingInfoSize` | `Params.Validate` decides `valid`, and valid parameters have room for a frame. | `Validate` is not translated. Its second check is `RoutingInfoSize < 9 + HMACSize`, read from `params.go` and not proved. |
-| `hbound` | `RoutingInfoSize + C < 2 ^ 62`, so no Go `int` overflows. | `Validate` does not give it: see the finding below. |
+| `hbound` | `RoutingInfoSize + C < 2 ^ 62`, so no Go `int` overflows. | The proof does not get it from `Validate`, which is not translated: see the finding below. |
 | `hArr` | `==` on `[32]byte` is equality of the two arrays (`go.IsStrictlyComparable`). | The pinned Perennial states this for scalar types, pointers, channels and structs, and has no rule for arrays. It is an assumption about Go's semantics that the proof of `nextHMAC == [HMACSize]byte{}` needs. |
 
 `Process` does not consult a replay log. It returns the replay tag, and
@@ -343,15 +343,21 @@ because before this change `kem`'s initializer was not in the model at all.
 
 ### A finding about `Params.Validate`
 
-`Validate` compares `p.PacketSize()` with `MaxPacketSize` in Go `int`
-arithmetic. For a `RoutingInfoSize` near `math.MaxInt64` the sum wraps
-negative and the check passes. Measured with a scratch test that is not in
-the tree: for `RoutingInfoSize = math.MaxInt64 - 40` and the first scheme of
+When this proof was written, `Validate` bounded the packet only by comparing
+`p.PacketSize()` with `MaxPacketSize` in Go `int` arithmetic. For a
+`RoutingInfoSize` near `math.MaxInt64` the sum wraps negative and that check
+passes. Measured then with a scratch test that is not in the tree: for `RoutingInfoSize = math.MaxInt64 - 40` and the first scheme of
 `kem.All()`, `PacketSize()` returned -9223372036854775048 and `Validate()`
-returned nil. `Process` then rejects every packet at its size check, so the
-effect there is nil. `NewPacket` would call `make` with that size. The
-parameters are chosen by the caller and not read from the wire. The code was
-not changed; `hbound` is the hypothesis this costs the theorem.
+returned nil. `Process` then rejected every packet at its size check, so the
+effect there was nil. `NewPacket` would have called `make` with that size.
+The parameters are chosen by the caller and not read from the wire.
+
+The Go code was changed on 2026-12-09
+([issue 11](https://github.com/Roasbeef/pq-sphinx/issues/11)): `Validate` now
+rejects a `RoutingInfoSize` above `MaxPacketSize` before it computes the sum,
+and `TestParamsValidate` fails if that case is removed. The theorem still
+takes `hbound` as a hypothesis, because `Validate` is not translated and
+`ValidateContract` says nothing about the bound.
 
 ### `NewPacket`
 
@@ -455,9 +461,9 @@ dependency builds into, was 11 MB.
 
 ## Next steps, in order
 
-1. Translate `Params.Validate` and prove `ValidateContract` for it. That
-   also settles whether the integer overflow in the finding above should be
-   closed in the Go code, which would remove `hbound`.
+1. Translate `Params.Validate` and prove `ValidateContract` for it. With
+   the bound `Validate` has had since 2026-12-09, that should let `hbound`
+   be derived instead of assumed; this has not been tried.
 2. Remove `hArr`: prove array equality from Perennial's semantics if a later
    Perennial has the rule, or change the test to one Perennial can step.
 3. Write contracts for `kem.Encapsulate` and `io.ReadFull`, translate

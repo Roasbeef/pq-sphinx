@@ -378,8 +378,10 @@ every path. `Process` holds under six contracts for the untranslated
 primitives and the KEM interface, a hypothesis that `==` on a 32-byte array
 is equality, and two hypotheses on the parameters. One of those, that the
 routing info plus the ciphertext stays below `2^62`, exists because
-`Params.Validate` does not bound it
-([issue 11](https://github.com/Roasbeef/pq-sphinx/issues/11)). The
+`Params.Validate` did not bound it when the proof was written
+([issue 11](https://github.com/Roasbeef/pq-sphinx/issues/11)). The Go code
+was fixed on 2026-12-09; the hypothesis stays until `Validate` is
+translated. The
 `NewPacket` triple is stated and not proved.
 
 The failure path is modelled in the same library: `lean/PqSphinx/Failure.lean`

@@ -256,8 +256,10 @@ Found or stated by the work merged on 2026-12-08. None of it changed code.
   `Validate()` returning nil. `Process` then rejects every packet at its
   size check, and `NewPacket` would call `make` with that size. The
   parameters come from the caller, not the wire. The Goose proof of
-  `Process` carries the hypothesis `hbound` because of it. The code was not
-  changed.
+  `Process` carries the hypothesis `hbound` because of it. Fixed in the Go
+  code on 2026-12-09: `Validate` rejects a `RoutingInfoSize` above
+  `MaxPacketSize` before the sum, with a test. The proof still assumes
+  `hbound`, since `Validate` is not translated.
 - **`DecryptError` never reads the pad length field.** A failure body whose
   `pad_len` claims more padding than follows is accepted, in the Lean model
   and in Go by the generated cases. Whether that should be checked is open.
@@ -373,7 +375,8 @@ that already exist and changes no decision, so it ranks below these.
    2026-12-05. Done since, on 2026-12-08: the codec, `frameSize`,
    `xorBytes`, `generateFiller` and `Process` are proved in
    [formal/goose/](formal/goose/README.md). Its own next steps, in order:
-   translate `Params.Validate` and settle issue 11, remove the array
+   translate `Params.Validate` (whose bound, added for issue 11, should
+   then replace `hbound`), remove the array
    equality hypothesis, prove `NewPacketSpec` (which with `wpProcess` would
    give P1 for the Go code), then `Router.Process` and the replay log.
 4. **Benchmarks.** Done on 2026-12-05:
