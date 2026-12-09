@@ -1,0 +1,130 @@
+(* The processes of route blinding by a delegated key: a node processing a
+   packet, an honest recipient building a blinded path, and an honest
+   sender building an onion over one. Loaded after prims.pvl, a KEM library
+   and a protocol library (spec.pvl or a broken variant), which supplies
+   deleg and erdkey. *)
+
+(* The recipient wrote instructions d for the hop that shares path secret
+   s. *)
+event Made(shared, bitstring).
+
+(* The recipient derived the delegated private key k for the node whose
+   public key is given. *)
+event Delegated(pkey, skey).
+
+(* A node with this public key decrypted instructions d under path secret
+   s. Emitted by the introduction node and by every blinded hop. *)
+event Instr(pkey, shared, bitstring).
+
+(* A blinded hop accepted an onion layer: node, path secret, instructions,
+   and the data the sender wrote for it. *)
+event AcceptBlinded(pkey, shared, bitstring, bitstring).
+
+(* The final hop of a blinded path accepted the packet: node, path
+   identifier, and the data the sender wrote for it. *)
+event Delivered(pkey, bitstring, bitstring).
+
+(* A node with private key sk processes one packet: a path ciphertext, or
+   nopc, and an onion. Without a path ciphertext it uses its node key and
+   is either an ordinary hop or the introduction node. With one, it
+   decapsulates the path ciphertext with its node key, derives the delegated
+   private key, and uses that key, and only that key, for the onion. *)
+let Proc(sk: skey, pc: bitstring, o: bitstring) =
+    let onion(ct, ri, hm) = o in
+    if pc = nopc then
+    (
+        let ss = decap(sk, ct) in
+        if hm = mac(mu(ss), (ct, ri)) then
+        let frame(pl, nxt) = sdec(rho(ss), ri) in
+        (
+            let fwd(npk, dat) = pl in
+            out(lk(npk), (nopc, nxt))
+        ) | (
+            let intro(pc0, erd0, dat) = pl in
+            let ssp = decap(sk, pc0) in
+            let d = adec(erdkey(ssp, pc0), erd0) in
+            event Instr(pk(sk), ssp, d);
+            let instr(npk, npc) = d in
+            out(ilk(npk), (npc, nxt))
+        )
+    )
+    else
+    (
+        let ssp = decap(sk, pc) in
+        let bsk = deleg(ssp, pc, pk(sk)) in
+        let ss = decap(bsk, ct) in
+        if hm = mac(mu(ss), (ct, ri)) then
+        let frame(pl, nxt) = sdec(rho(ss), ri) in
+        let blk(erd, dat) = pl in
+        let d = adec(erdkey(ssp, pc), erd) in
+        event Instr(pk(sk), ssp, d);
+        event AcceptBlinded(pk(sk), ssp, d, dat);
+        (
+            let instr(npk, npc) = d in
+            out(lk(npk), (npc, nxt))
+        ) | (
+            let endpath(pid) = d in
+            event Delivered(pk(sk), pid, dat)
+        )
+    ).
+
+(* A node listening on the links into it. *)
+let Node(sk: skey) =
+    !(in(lk(pk(sk)), (pc: bitstring, o: bitstring)); Proc(sk, pc, o)).
+
+(* An honest sender builds an onion over a blinded path: first an ordinary
+   hop kX, then the introduction node, then the blinded hop, then the
+   recipient's own blinded hop. It writes plX, plI, plB and plR for them. *)
+let Send(kX: pkey, path: bitstring, plX: bitstring, plI: bitstring,
+         plB: bitstring, plR: bitstring) =
+    let (kI: pkey, pc0: bitstring, e0: bitstring, bp1: pkey, e1: bitstring,
+         bp2: pkey, e2: bitstring) = path in
+    new rX: rand; new rI: rand; new rB: rand; new rR: rand; new pad: bitstring;
+    let ssR = kemss(bp2, rR) in
+    let ctR = encap(bp2, rR) in
+    let riR = senc(rho(ssR), frame(blk(e2, plR), pad)) in
+    let oR = onion(ctR, riR, mac(mu(ssR), (ctR, riR))) in
+    let ssB = kemss(bp1, rB) in
+    let ctB = encap(bp1, rB) in
+    let riB = senc(rho(ssB), frame(blk(e1, plB), oR)) in
+    let oB = onion(ctB, riB, mac(mu(ssB), (ctB, riB))) in
+    let ssI = kemss(kI, rI) in
+    let ctI = encap(kI, rI) in
+    let riI = senc(rho(ssI), frame(intro(pc0, e0, plI), oB)) in
+    let oI = onion(ctI, riI, mac(mu(ssI), (ctI, riI))) in
+    let ssX = kemss(kX, rX) in
+    let ctX = encap(kX, rX) in
+    let riX = senc(rho(ssX), frame(fwd(kI, plX), oI)) in
+    let oX = onion(ctX, riX, mac(mu(ssX), (ctX, riX))) in
+    out(lk(kX), (nopc, oX)).
+
+(* The honest recipient, whose node key is kR, builds a blinded path
+   through the introduction node kI and the blinded hop kB to itself, and
+   publishes it. If send is true, an honest sender then uses the path, any
+   number of times, with first hop kX and the given data. *)
+let Path(pid: bitstring, kI: pkey, kB: pkey, kR: pkey, send: bool,
+         kX: pkey, plX: bitstring, plI: bitstring, plB: bitstring,
+         plR: bitstring) =
+    new r0: rand; new r1: rand; new r2: rand;
+    let s0 = kemss(kI, r0) in
+    let pc0 = encap(kI, r0) in
+    let s1 = kemss(kB, r1) in
+    let pc1 = encap(kB, r1) in
+    let s2 = kemss(kR, r2) in
+    let pc2 = encap(kR, r2) in
+    let d0 = instr(kB, pc1) in
+    let d1 = instr(kR, pc2) in
+    let d2 = endpath(pid) in
+    let b1 = deleg(s1, pc1, kB) in
+    let b2 = deleg(s2, pc2, kR) in
+    event Made(s0, d0);
+    event Made(s1, d1);
+    event Made(s2, d2);
+    event Delegated(kB, b1);
+    event Delegated(kR, b2);
+    let path = (kI, pc0, aenc(erdkey(s0, pc0), d0),
+                pk(b1), aenc(erdkey(s1, pc1), d1),
+                pk(b2), aenc(erdkey(s2, pc2), d2)) in
+    out(c, path);
+    if send then
+    !Send(kX, path, plX, plI, plB, plR).

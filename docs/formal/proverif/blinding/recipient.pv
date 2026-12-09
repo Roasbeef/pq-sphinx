@@ -1,0 +1,34 @@
+(* Route blinding by a delegated key: what a recipient that is the
+   adversary can do with the delegated keys of its own path. The adversary
+   builds a blinded path through honest nodes, as any recipient can, and an
+   honest sender sends an onion over it, any number of times, with the
+   honest node X as its first hop. Run it through run.sh, which supplies the
+   libraries.
+
+   This is a separate model from blind.pv because the two together did not
+   finish: with an honest recipient's paths and an honest sender over the
+   adversary's paths in one model, ProVerif was stopped after twelve
+   minutes without a result, where each alone takes seconds. So no
+   trace here mixes pieces of an honest recipient's path into the
+   adversary's. *)
+
+free skX, skI, skN, skR: skey [private].
+
+(* What the honest sender writes for each hop. X is the ordinary hop before
+   the introduction node. *)
+free plXc, plIc, plBc, plRc: bitstring [private].
+
+(* What the recipient can do, each expected false: it reads what the sender
+   wrote for the blinded hops of its own path, including its own final
+   hop.
+
+   What it cannot do: read what the sender wrote for a hop before the
+   path. *)
+query attacker(plBc); attacker(plRc); attacker(plXc).
+
+process
+    out(c, (pk(skX), pk(skI), pk(skN), pk(skR)))
+    | Node(skX) | Node(skI) | Node(skN) | Node(skR)
+    | !(in(c, k: pkey); !(in(ilk(k), m: bitstring); out(c, m)))
+    | !(in(c, path: bitstring);
+        Send(pk(skX), path, plXc, plIc, plBc, plRc))

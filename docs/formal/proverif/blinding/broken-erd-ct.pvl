@@ -1,0 +1,8 @@
+(* BROKEN ON PURPOSE. The key of the encrypted recipient data is derived
+   from the path ciphertext, not from the secret inside it. *)
+
+fun rhoBCt(bitstring): key.
+
+letfun deleg(s: shared, pc: bitstring, n: pkey) = dsk(s).
+
+letfun erdkey(s: shared, pc: bitstring) = rhoBCt(pc).

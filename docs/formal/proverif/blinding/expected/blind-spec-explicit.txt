@@ -1,0 +1,10 @@
+RESULT not event(Delivered(pk(skR[]),pidH,plRh[])) is false.
+RESULT not event(AcceptBlinded(pk(skN[]),s,d_8,plBh[])) is false.
+RESULT not attacker(plXh[]) is true.
+RESULT not attacker(plIh[]) is true.
+RESULT not attacker(plBh[]) is true.
+RESULT not attacker(plRh[]) is true.
+RESULT not (event(Delegated(pk(skN[]),k_1)) && attacker(k_1)) is true.
+RESULT not (event(Delegated(pk(skR[]),k_1)) && attacker(k_1)) is true.
+RESULT event(Instr(kp,kemss(kp,r),d_8)) ==> event(Made(kemss(kp,r),d_8)) || attacker(r) is true.
+RESULT not event(Instr(kp,rej(sk_4,x),d_8)) is true.

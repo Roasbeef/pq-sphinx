@@ -1,0 +1,8 @@
+(* Construction A as ADR-005 states it. The delegated private key and the
+   key of the encrypted recipient data both come from the secret of the
+   path ciphertext, which only the recipient and the hop's node key can
+   produce. The arguments a broken variant needs are passed and unused. *)
+
+letfun deleg(s: shared, pc: bitstring, n: pkey) = dsk(s).
+
+letfun erdkey(s: shared, pc: bitstring) = rhoB(s).
