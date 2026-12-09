@@ -441,3 +441,31 @@ had not been run on the vector data that includes the P-521 route, which
 contradicted its own statement, and the entry above, that `make lean` passed
 on all four routes on 2026-12-07. Both lines are corrected. Nothing was rerun
 for this change.
+
+## [2026-12-08] change | The KEM as a Lean structure, and P1 over it
+
+Added `Kem.lean`, `KemPacket.lean` and `KemExample.lean` to the Lean
+library. `KEM` is a structure with the ciphertext-size law as a field,
+`CorrectKEM` adds perfect correctness, and `hybrid` builds a KEM from two
+with the combiner as a parameter. Proven with no `sorry`:
+`hybrid_roundTrips`, `hybridCorrect`, `deliverKEM_newPacket` and
+`deliverKEM_newPacket_correct`. `#print axioms` reports `propext` for the
+two hybrid results and `propext`, `Classical.choice` and `Quot.sound` for
+the two packet theorems. `make lean` passed on 2026-12-08. ML-KEM and
+Kaiburr are not perfectly correct, so the packet theorem over a plain `KEM`
+takes a round-trip hypothesis per hop. Nothing here is about security.
+
+Updated: formal/lean/README, formal/plan (the status header, which still
+said step 3 was plan only, and step 4), concepts/hybrid-kems, next, index.
+`formal/tamarin/README.md` said no make target ran the model; `make
+tamarin` does, and the line is corrected.
+
+## [2026-12-08] change | One page for formal verification across the stack
+
+Added `wiki/formal-verification.md`: one table per repository (pq-sphinx,
+pq-lightning-channels, pq-lightning-gossip, pq-bolt-noise) of what is
+proven, model checked, analysed symbolically and tested, with limits and
+rerun commands. The sibling repositories' numbers were copied from their
+own READMEs and handoffs on 2026-12-08 and nothing in them was rerun for
+this page. The siblings were private on that date. Linked from the index
+and the README.

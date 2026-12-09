@@ -74,8 +74,9 @@ These are not wiki pages. They are maintained under their own rules.
 
 - [Specification draft](spec/pq-onion-routing.md): the RFC-style text meant to replace BOLT 4.
 - [Architecture](architecture.md): diagrams of who owns what and how a packet flows through the code.
+- [Formal verification across the stack](wiki/formal-verification.md): one page on what has been proven, model checked and tested in this repository and its three siblings, with limits and rerun commands.
 - [Formal verification plan](formal/plan.md): how the scheme might be proven with Lean, ProVerif and model checkers.
-- [Lean model](formal/lean/README.md): the packet algebra in Lean 4, with P1 to P3 proven and a check against the test vectors.
+- [Lean model](formal/lean/README.md): the packet algebra in Lean 4, with P1 to P3 proven, a check against the test vectors, and the KEM as a structure with laws, over which P1 and the hybrid's correctness are proven.
 - [ProVerif model](formal/proverif/README.md): the header as a symbolic protocol, with P4, P5, P8 and P10 checked and four broken variants that fail as they should.
 - [Unlinkability models](formal/proverif/unlinkability.md): layer unlinkability and tail indistinguishability as ProVerif equivalences on routes of two and three hops, with the broken variants that fail them.
 - [Tamarin tagging model](formal/tamarin/README.md): the adversary that flips bits of a field it cannot read, with XOR as a built-in theory.
