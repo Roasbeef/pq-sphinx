@@ -9,4 +9,7 @@ import PqGoose.AppendBigSize
 import PqGoose.FrameSize
 import PqGoose.XorBytes
 import PqGoose.GenerateFiller
+import PqGoose.PeelBytes
+import PqGoose.Contracts
+import PqGoose.Process
 import PqGoose.Audit

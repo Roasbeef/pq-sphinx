@@ -5,6 +5,21 @@ import Perennial.Proof.fmt.Results
 
 /-!
 # The translated `Process` computes the model's `peel`
+
+`wpProcess` is the headline: the Goose translation of `Process` in
+`process.go` returns what the Lean model's `peel` returns, on every path,
+under the contracts of `Contracts.lean`. It is proved in two steps.
+`wpProcess_bytes` proves the translated code against `processGo`, which is
+`Process` written as a function in the order the Go code computes it, and
+`processGo_eq_model` with `peelGo_eq_peel` (in `PeelBytes.lean`) identifies
+that function with the model.
+
+`Process` does not consult a replay log. It returns the replay tag, and the
+caller (`Router`, not translated) is what looks the tag up. So no replay-log
+contract appears here.
+
+The last section states the `NewPacket` triple as a `Prop` and proves nothing
+about it.
 -/
 
 set_option linter.unusedSectionVars false
@@ -589,6 +604,146 @@ theorem wpProcess_bytes [github_com.roasbeef.pq_sphinx.Assumptions]
               simp only [Option.map_none]
               ipureintro
               simp [interface.mkOk]
+
+/-- The geometry of a packet with routing info of `R` bytes and KEM
+ciphertexts of `C` bytes: the 32-byte HMAC and the BigSize length prefix are
+fixed by the Go code. -/
+def goGeometry (R C : Nat) : PqSphinx.Geometry := ⟨R, C, 32, PqSphinx.bigSize⟩
+
+/-- What `Process` returns, over the model's `peel`: `none` for every
+rejection, and otherwise the shared secret and the peeled layer. -/
+def processModel (valid verOk : Bool) (R C : Nat) (dec : Option (GoArray w8 32))
+    (ksOf : GoArray w8 32 → PqSphinx.Keystream)
+    (macOf : GoArray w8 32 → PqSphinx.Bytes → PqSphinx.Bytes → PqSphinx.Bytes)
+    (p : PqSphinx.Packet) : Option (GoArray w8 32 × PqSphinx.Peeled) :=
+  if valid = false ∨ verOk = false then none
+  else match dec with
+    | none => none
+    | some ss => (PqSphinx.peel (goGeometry R C) (ksOf ss) (macOf ss) p).map fun r => (ss, r)
+
+/-- `processGo` is `processModel` once valid parameters give a routing info of
+at least 41 bytes. The size check `processGo` makes before decapsulating is
+the one `peel` makes first, so it disappears here. -/
+theorem processGo_eq_model (valid verOk : Bool) (R C : Nat) (dec : Option (GoArray w8 32))
+    (ksOf : GoArray w8 32 → PqSphinx.Keystream)
+    (macOf : GoArray w8 32 → PqSphinx.Bytes → PqSphinx.Bytes → PqSphinx.Bytes)
+    (p : PqSphinx.Packet) (hR : valid = true → 41 ≤ R) :
+    processGo valid verOk R C dec ksOf macOf p = processModel valid verOk R C dec ksOf macOf p := by
+  unfold processGo processModel
+  by_cases h1 : valid = false ∨ verOk = false
+  · simp only [h1, ↓reduceIte]
+  · simp only [h1, ↓reduceIte]
+    have hv : valid = true := by
+      cases valid
+      · exact absurd (Or.inl rfl) h1
+      · rfl
+    have hpe : ∀ ss, PqSphinx.peel (goGeometry R C) (ksOf ss) (macOf ss) p =
+        PqSphinx.peelGo R C (ksOf ss) (macOf ss) p :=
+      fun ss => PqSphinx.peelGo_eq_peel (goGeometry R C) rfl rfl (hR hv) _ _ _
+    by_cases h2 : p.ct.length ≠ C ∨ p.ri.length ≠ R
+    · simp only [h2, ↓reduceIte]
+      cases dec with
+      | none => rfl
+      | some ss => simp only [hpe, PqSphinx.peelGo, h2, ↓reduceIte, Option.map_none]
+    · simp only [h2, ↓reduceIte]
+      cases dec with
+      | none => rfl
+      | some ss => simp only [hpe]
+
+/-- **The translated `Process` computes the model's `peel`.** Under the
+contracts of `Contracts.lean`, for parameters `pv`, a private key `sk`, a
+packet at `pkt` and associated data, `Process` returns `(nil, err)` with a
+non-nil error exactly when `processModel` is `none`, and otherwise a
+`Processed` holding the shared secret, the replay tag `K "replay" ss` and what
+`peel` returns: the payload, and for a forwarding hop the next packet. The
+packet and the associated data come back unchanged. -/
+theorem wpProcess [github_com.roasbeef.pq_sphinx.Assumptions]
+    (K : GoString → GoArray w8 32 → GoArray w8 32) (KS : GoArray w8 32 → PqSphinx.Keystream)
+    (MAC : GoArray w8 32 → w8 → List w8 → List w8 → List w8 → GoArray w8 32)
+    (Dec : GoInterface → List w8 → Option (GoArray w8 32)) (valid : Params → Bool)
+    (isStream : Loc → PqSphinx.Keystream → Nat → IProp GF)
+    (hK : DeriveKeyContract (GF := GF) K) (hS : StreamContract isStream KS)
+    (hM : PacketHMACContract (GF := GF) MAC) (hEq : HmacEqualContract (GF := GF))
+    (hV : ValidateContract (GF := GF) valid)
+    (hArr : go.IsStrictlyComparable (go.ArrayType 32 go.byte) (GoArray w8 32))
+    (pv : Params) (kem : GoInterfaceOk) (C : Nat) (hkem : pv.KEM' = interface.ok kem)
+    (hSch : SchemeContract (GF := GF) kem C Dec)
+    (hvalid : valid pv = true → 41 ≤ sint.Z pv.RoutingInfoSize')
+    (hbound : sint.Z pv.RoutingInfoSize' + C < 2 ^ 62)
+    (sk : GoInterface) (pkt : Loc) (pk : Packet) (ad : GoSlice)
+    (cts ris : PqSphinx.Bytes) (ads : List w8) (dqp dqc dqr dqa : DFrac) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.pq_sphinx ∗
+        ownPacket pkt pk dqp ∗ pk.Ciphertext' ↦*{dqc} cts.map UInt8.toBitVec ∗
+        pk.RoutingInfo' ↦*{dqr} ris.map UInt8.toBitVec ∗ ad ↦*{dqa} ads }}
+      (App (App (App (App (Val (@! Process)) (Val #pv)) (Val #sk)) (Val #pkt)) (Val #ad))
+    {{ (r : Loc) (err : GoError), RET (PairV #r #err);
+        ownPacket pkt pk dqp ∗ pk.Ciphertext' ↦*{dqc} cts.map UInt8.toBitVec ∗
+        pk.RoutingInfo' ↦*{dqr} ris.map UInt8.toBitVec ∗ ad ↦*{dqa} ads ∗
+        match processModel (valid pv) (decide (pk.Version' = pv.Version'))
+            (sint.nat pv.RoutingInfoSize') C (Dec sk (cts.map UInt8.toBitVec))
+            (fun ss => KS (K go!"rho" ss))
+            (fun ss ct ri => (MAC ss pk.Version' (ct.map UInt8.toBitVec)
+              (ri.map UInt8.toBitVec) ads).arr.map UInt8.ofBitVec)
+            ⟨cts, ris, pk.HMAC'.arr.map UInt8.ofBitVec⟩ with
+        | none => ⌜r = null ∧ err ≠ interface.nil⌝
+        | some (ss, peeled) =>
+          ⌜err = interface.nil⌝ ∗ ownProcessed r ss (K go!"replay" ss) pk.Version' peeled }} := by
+  rw [← processGo_eq_model _ _ _ _ _ _ _ _ (fun h => by have := hvalid h; word)]
+  exact wpProcess_bytes K KS MAC Dec valid isStream hK hS hM hEq hV hArr pv kem C hkem hSch
+    hvalid hbound sk pkt pk ad cts ris ads dqp dqc dqr dqa
+
+/-! ## `NewPacket`, stated and not proved
+
+`NewPacket` is not translated: its body calls `kem.Encapsulate` and
+`io.ReadFull`, and it is the largest function in the package. What follows is
+the statement a proof would establish, as a `Prop`. Nothing in this project
+proves it, and no theorem takes it as a hypothesis. -/
+
+/-- The payloads of a list of Go `Hop` values. -/
+def ownPayloads (dq : DFrac) : List Hop → List PqSphinx.Bytes → IProp GF
+  | [], [] => iprop(True)
+  | h :: hs, pl :: pls => iprop(h.Payload' ↦*{dq} pl.map UInt8.toBitVec ∗ ownPayloads dq hs pls)
+  | _, _ => iprop(False)
+
+/-- The model's view of a route: each hop's payload and ciphertext, with the
+keystream and the MAC its shared secret determines. -/
+def modelHops (K : GoString → GoArray w8 32 → GoArray w8 32)
+    (KS : GoArray w8 32 → PqSphinx.Keystream)
+    (MAC : GoArray w8 32 → w8 → List w8 → List w8 → List w8 → GoArray w8 32)
+    (ver : w8) (ads : List w8) :
+    List PqSphinx.Bytes → List PqSphinx.Bytes → List (GoArray w8 32) → List PqSphinx.Hop
+  | pl :: pls, ct :: cts, ss :: sss =>
+    ⟨pl, ct, KS (K go!"rho" ss), fun c r => (MAC ss ver (c.map UInt8.toBitVec)
+      (r.map UInt8.toBitVec) ads).arr.map UInt8.ofBitVec⟩ :: modelHops K KS MAC ver ads pls cts sss
+  | _, _, _ => []
+
+/-- **The `NewPacket` triple, as a statement.** When `NewPacket` returns a nil
+error, the packet it returns is the model's `wrap` of the route, for the
+ciphertexts and secrets encapsulation produced and the padding read from the
+random source, and the secrets come back in route order. The statement says
+nothing about which inputs make `NewPacket` fail, and it leaves the
+ciphertexts, the secrets and the padding existential: tying them to the KEM
+and to the random source needs contracts for `kem.Encapsulate` and
+`io.ReadFull` that are not written. -/
+def NewPacketSpec [github_com.roasbeef.pq_sphinx.Assumptions]
+    (K : GoString → GoArray w8 32 → GoArray w8 32) (KS : GoArray w8 32 → PqSphinx.Keystream)
+    (MAC : GoArray w8 32 → w8 → List w8 → List w8 → List w8 → GoArray w8 32) : Prop :=
+  ∀ (pv : Params) (C : Nat) (rand : GoInterface) (hopsSl ad : GoSlice) (hops : List Hop)
+    (payloads : List PqSphinx.Bytes) (ads : List w8) (dq dqa : DFrac),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.pq_sphinx ∗
+        hopsSl ↦*{dq} hops ∗ ownPayloads dq hops payloads ∗ ad ↦*{dqa} ads }}
+      (App (App (App (App (Val (@! NewPacket)) (Val #pv)) (Val #rand)) (Val #hopsSl)) (Val #ad))
+    {{ (p : Loc) (ssSl : GoSlice) (err : GoError), RET (PairV (PairV #p #ssSl) #err);
+        hopsSl ↦*{dq} hops ∗ ownPayloads dq hops payloads ∗ ad ↦*{dqa} ads ∗
+        (⌜err ≠ interface.nil⌝ ∨
+          ∃ (cts : List PqSphinx.Bytes) (sss : List (GoArray w8 32)) (pad : PqSphinx.Bytes)
+            (out : PqSphinx.Packet) (csl rsl : GoSlice),
+            ⌜err = interface.nil ∧ cts.length = hops.length ∧ sss.length = hops.length ∧
+              PqSphinx.wrap (goGeometry (sint.nat pv.RoutingInfoSize') C) pad
+                (modelHops K KS MAC pv.Version' ads payloads cts sss) = some out⌝ ∗
+            p ↦ Packet.mk pv.Version' csl rsl (array.mk 32 (out.hmac.map UInt8.toBitVec)) ∗
+            csl ↦* out.ct.map UInt8.toBitVec ∗ rsl ↦* out.ri.map UInt8.toBitVec ∗
+            ssSl ↦* sss) }}
 
 end
 end Perennial
