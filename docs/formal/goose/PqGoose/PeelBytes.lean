@@ -56,6 +56,45 @@ theorem subslice_eq_drop_take (l : Bytes) (a n : Nat) :
     subslice a (a + n) l = (l.drop a).take n := by
   simp [subslice, List.drop_take]
 
+theorem beNat_lt (l : Bytes) : beNat l < 256 ^ l.length := by
+  have gen : ∀ (l : Bytes) (a : Nat),
+      l.foldl (fun acc b => acc * 256 + b.toNat) a < (a + 1) * 256 ^ l.length := by
+    intro l
+    induction l with
+    | nil => intro a; simp
+    | cons b t ih =>
+      intro a
+      have hb := b.toNat_lt
+      have h := ih (a * 256 + b.toNat)
+      have hle : (a * 256 + b.toNat + 1) * 256 ^ t.length ≤ (a + 1) * 256 * 256 ^ t.length :=
+        Nat.mul_le_mul_right _ (by omega)
+      simp only [List.foldl_cons, List.length_cons, Nat.pow_succ]
+      calc _ < _ := h
+        _ ≤ _ := hle
+        _ = _ := by rw [Nat.mul_assoc, Nat.mul_comm 256]
+  simpa [beNat] using gen l 0
+
+/-- What `bigSizeDec` returns is in range: the value fits in 64 bits, and the
+bytes consumed are at least one and at most the input. -/
+theorem bigSizeDec_bounds (l : Bytes) (v k : Nat) (h : bigSizeDec l = some (v, k)) :
+    v < 2 ^ 64 ∧ 1 ≤ k ∧ k ≤ l.length := by
+  cases l with
+  | nil => simp [bigSizeDec] at h
+  | cons b t =>
+    have h2 := beNat_lt (t.take 2)
+    have h4 := beNat_lt (t.take 4)
+    have h8 := beNat_lt (t.take 8)
+    have e2 : (256 : Nat) ^ (t.take 2).length ≤ 256 ^ 8 :=
+      Nat.pow_le_pow_right (by decide) (by simp; omega)
+    have e4 : (256 : Nat) ^ (t.take 4).length ≤ 256 ^ 8 :=
+      Nat.pow_le_pow_right (by decide) (by simp; omega)
+    have e8 : (256 : Nat) ^ (t.take 8).length ≤ 256 ^ 8 :=
+      Nat.pow_le_pow_right (by decide) (by simp; omega)
+    have hb := b.toNat_lt
+    simp only [bigSizeDec] at h
+    split at h <;> (try split at h) <;> (try split at h) <;>
+      (try split at h) <;> simp at h <;> simp only [List.length_cons] <;> omega
+
 /-- `peelGo` is the model's `peel` under the geometry the Go code fixes. -/
 theorem peelGo_eq_peel (g : Geometry) (hH : g.H = 32) (hcodec : g.codec = bigSize)
     (hR : 41 ≤ g.R) (ks : Keystream) (mac : Bytes → Bytes → Bytes) (p : Packet) :
