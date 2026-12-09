@@ -1,0 +1,49 @@
+* In [lemmas or axioms]:
+
+lemma hybrid_cca_first:
+  forall (A(O : KEMH.Oracles_CCA) <:
+           INDH.Adv_INDCCA{-KEM1.O_CCA2_Default, -KEMH.O_CCA2_Default, -RFt.RF, -PRFF.PRF, -B1V, -C1V}),
+    (forall (c c' : ct1 * ct2), c.`1 = c'.`1 => c <> c' => in1 c <> in1 c') =>
+    (forall (pk : pk1) (sk : sk1) (s : key) (c : ct1),
+       (pk, sk) \in kg1 => (s, c) \in enc1 pk => dec1 sk c = Some s) =>
+    forall &m,
+      `|Pr[INDH.IND_CCA_P(H, KEMH.O_CCA2_Default, A).main(false) @ &m : res] -
+        Pr[INDH.IND_CCA_P(H, KEMH.O_CCA2_Default, A).main(true) @ &m : res]| <=
+      `|Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RealKey, A)).main
+           (false) @ &m : res] -
+        Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RealKey, A)).main
+           (true) @ &m : res]| +
+      `|Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RandKey, A)).main
+           (false) @ &m : res] -
+        Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RandKey, A)).main
+           (true) @ &m : res]| +
+      `|Pr[PRFt.IND(PRFF.PRF, C1(RealKey, A)).main() @ &m : res] -
+        Pr[PRFt.IND(RFt.RF, C1(RealKey, A)).main() @ &m : res]| +
+      `|Pr[PRFt.IND(PRFF.PRF, C1(RandKey, A)).main() @ &m : res] -
+        Pr[PRFt.IND(RFt.RF, C1(RandKey, A)).main() @ &m : res]|.
+
+* In [lemmas or axioms]:
+
+lemma hybrid_cca_first_delta:
+  forall (A(O : KEMH.Oracles_CCA) <:
+           INDH.Adv_INDCCA{-KEM1.O_CCA2_Default, -KEMH.O_CCA2_Default, -RFt.RF, -PRFF.PRF, -B1V, -C1V}),
+    (forall (c c' : ct1 * ct2), c.`1 = c'.`1 => c <> c' => in1 c <> in1 c') =>
+    (forall (O <: KEMH.Oracles_CCA{-A}),
+       islossless O.decaps => islossless A(O).distinguish) =>
+    forall &m,
+      `|Pr[INDH.IND_CCA_P(H, KEMH.O_CCA2_Default, A).main(false) @ &m : res] -
+        Pr[INDH.IND_CCA_P(H, KEMH.O_CCA2_Default, A).main(true) @ &m : res]| <=
+      `|Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RealKey, A)).main
+           (false) @ &m : res] -
+        Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RealKey, A)).main
+           (true) @ &m : res]| +
+      `|Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RandKey, A)).main
+           (false) @ &m : res] -
+        Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RandKey, A)).main
+           (true) @ &m : res]| +
+      `|Pr[PRFt.IND(PRFF.PRF, C1(RealKey, A)).main() @ &m : res] -
+        Pr[PRFt.IND(RFt.RF, C1(RealKey, A)).main() @ &m : res]| +
+      `|Pr[PRFt.IND(PRFF.PRF, C1(RandKey, A)).main() @ &m : res] -
+        Pr[PRFt.IND(RFt.RF, C1(RandKey, A)).main() @ &m : res]| +
+      2%r * Pr[KEM1.Correctness(K1).main() @ &m : !res].
+
