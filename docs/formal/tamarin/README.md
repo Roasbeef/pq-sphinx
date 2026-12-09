@@ -28,7 +28,8 @@ It proves every lemma of `tagging.spthy` as specified and with the routing
 info left out of the HMAC (`-D=NORI`), and compares the outcome of each
 lemma with `expected/`. It takes a few seconds and needs tamarin-prover
 1.12.0 with maude; see [execution.md](../../execution.md), section 7.
-`run.sh --update` rewrites the expected files. No make target runs it.
+`run.sh --update` rewrites the expected files. `make tamarin` runs it;
+`make check` does not.
 
 ## Files
 

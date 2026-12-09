@@ -26,11 +26,16 @@ That checks that the extracted vector data is current, then runs
 | `filler`, `fillerStep` | `generateFiller` | A left fold over every hop but the last, as the Go loop runs. |
 | `wrapAux`, `wrap` | the wrap loop of `NewPacket` | Shift right and truncate, XOR, splice the filler at the final hop, MAC. `wrap` rejects a route longer than `R` and padding of the wrong length. |
 | `peel` | `Process` after decapsulation | Size checks, MAC comparison, frame parse, both bounds checks, the zero `next_hmac` test, and the forwarding shift-and-extend. `nextRi_eq_go` shows its next routing info equals the Go form. |
+| `KEM`, `CorrectKEM` | `kem.Scheme` | Seeded key derivation, encapsulation and decapsulation, with `none` for an error. The ciphertext-size law is a field of the structure. |
+| `hybrid`, `splitKey` | `kem.NewHybrid`, `hybrid.combine` | Concatenated keys, seeds and ciphertexts, with the combiner as a parameter. `splitKey` is the split-key PRF over an abstract PRF. |
+| `newPacket`, `process` | `NewPacket`, `Process` | Encapsulation followed by the wrap, and decapsulation followed by `peel`, over an abstract key schedule. |
 | `bigSizeEnc`, `bigSizeDec`, `bigSizeLen` | `appendBigSize`, `readBigSize`, `bigSizeLen` | Including the rejection of short and non-minimal encodings. |
 
 Files: `PqSphinx/Bytes.lean` (byte strings and XOR), `LenCodec.lean`
 (the length prefix), `Model.lean` (the definitions above), `Filler.lean`
-(P2), `RoundTrip.lean` (P1), `Safety.lean` (P3).
+(P2), `RoundTrip.lean` (P1), `Safety.lean` (P3), `Kem.lean` (the KEM
+structure and the hybrid), `KemPacket.lean` (P1 over a KEM),
+`KemExample.lean` (a toy instance and the axiom report).
 
 ## What is abstracted
 
@@ -40,9 +45,11 @@ Files: `PqSphinx/Bytes.lean` (byte strings and XOR), `LenCodec.lean`
   the routing info. The version byte and the associated data are folded into
   it. The theorems use only its output length and, in P1, that the tags the
   wrap embeds as `next_hmac` are not all zero.
-- **The KEM and key derivation.** Each hop is handed its ciphertext,
-  keystream and MAC. The model starts where decapsulation has produced the
-  right secret.
+- **The KEM and key derivation.** In `Model.lean` each hop is handed its
+  ciphertext, keystream and MAC, and the model starts where decapsulation
+  has produced the right secret. `KemPacket.lean` removes that assumption
+  for P1: see the section on the KEM below. The key schedule, from shared
+  secret to keystream and MAC, stays an arbitrary pair of functions.
 - **The version byte.** `Process` checks it against a constant before
   anything modelled here runs.
 - **The length prefix.** The packet theorems are stated over any
@@ -62,6 +69,8 @@ only on Lean's standard axioms (`propext`, `Classical.choice`,
 | P1 | `peel_wrapAux_forward`, `peel_wrapAux_final`, `deliver_wrap` | The packet the wrap builds for a hop peels, under that hop's keystream and MAC, into its payload and exactly the packet built for the next hop, or into its payload alone at the last hop. Peeling hop by hop delivers every payload in order. |
 | P2 | `tail_wrapAux`, `fwdRi_wrapAux`, `filler_correct`, `forwardThrough_wrap` | At every hop the routing info ends in the filler of the hops before it. After every forwarding hop, the final hop's routing info ends in exactly the filler the origin computed. This holds for every combination of frame lengths that fits in `R`, and the parser-free form (`filler_correct`) needs nothing of the codec or the MAC beyond its length. |
 | P3 | `peel_safe` | On any packet, keystream, MAC and codec, `peel` either fails or returns a payload that is the slice its frame names, with the frame ending inside the routing info, and a forwarded packet whose sizes pass the next hop's checks. |
+| P1 over a KEM | `deliverKEM_newPacket`, `deliverKEM_newPacket_correct` | For any `KEM`, if `newPacket` accepts a route and each hop's encapsulation round trips under that hop's secret key, processing hop by hop delivers every payload in order. For a `CorrectKEM` with derived keys the round trip is a law and the hypothesis goes away. |
+| Hybrid | `hybrid_roundTrips`, `hybridCorrect` | If each half round trips on its share of the seed, the hybrid round trips, for any combiner. The hybrid of two perfectly correct KEMs is perfectly correct, and so is any nesting of them. |
 | Codec | `bigSize_lawful`, `length_bigSizeEnc` | BigSize decodes what it encodes for every value below `2^64`, and an encoding is `bigSizeLen` bytes. |
 
 The hypotheses are stated on each theorem: `WellSized` (ciphertexts are `C`
@@ -84,6 +93,51 @@ check `payloadLen > riSize-lenSize-HMACSize` rejects, using
 `bigSizeDec_consumed_le` (a BigSize prefix is at most 9 bytes) and the
 41-byte floor `Params.Validate` enforces. For a codec other than BigSize, P3
 is a statement about the model's check only.
+
+## The KEM as a structure with laws
+
+`Kem.lean` defines `KEM`, the counterpart of the Go interface `kem.Scheme`.
+A Go interface lists operations and sizes. A Lean structure can also carry
+proofs as fields, and `KEM` has one: `encaps_ct`, which says every
+ciphertext has the scheme's size. An implementation whose ciphertexts vary
+in length cannot be given the type `KEM`. The hybrid's decapsulation splits
+the joint ciphertext at the first scheme's size, and that law is what makes
+the split land between the halves.
+
+Correctness is a second structure, `CorrectKEM`, which extends `KEM` with
+the law that decapsulation inverts encapsulation for every derived key pair
+and every seed. It is separate for a reason found while writing it. ML-KEM
+and Kaiburr are not perfectly correct: decapsulation fails with a small
+probability over the key and the seed, which FIPS 203 gives as about
+`2^-164.8` for ML-KEM-768. No proof of the `correct` field exists for them,
+so they are not `CorrectKEM` values, and a theorem stated only over
+`CorrectKEM` would not cover the suites this repository implements. The
+general theorem, `deliverKEM_newPacket`, is therefore stated over a plain
+`KEM` with a hypothesis, `RoundTripsAll`, that each hop's encapsulation on
+this route round trips. That is the event a probability argument bounds,
+in the same way as `TagsNonzero`. A Diffie-Hellman KEM is perfectly correct
+and gets the unconditional form, `deliverKEM_newPacket_correct`.
+
+`hybrid A B comb` builds a `KEM` from two, with the combiner as a
+parameter. The correctness theorems hold for every combiner, which is a
+statement about what correctness does not depend on: the choice between the
+split-key PRF and a single hash is a security question and none of these
+theorems bears on it. `hybridCorrect` returns a `CorrectKEM`, so it can be
+applied to its own result, and a three-way hybrid by nesting is correct
+with no further proof.
+
+`KemExample.lean` shows the laws are satisfiable. `padKEM` is a one-time
+pad with no security, built as a `CorrectKEM`, and `#guard` commands run a
+nested three-way hybrid of it with the split-key combiner: the round trip
+holds by evaluation, a ciphertext altered in either half gives a different
+secret, and a ciphertext of the wrong length is rejected.
+
+Not done here: no Go scheme is shown to be an instance of `KEM`, so the
+link from `kem/dhkem.go` or `kem/lattice.go` to these theorems is by
+reading. The model does not include public key parsing. And none of this
+is about security: that a hybrid stays IND-CCA2 when one half is broken is
+a statement about probabilistic adversaries, which a structure field does
+not express.
 
 ## The check against the test vectors
 
@@ -143,4 +197,6 @@ packet model and changes nothing it proves.
 - The failure path (`EncryptError`, `WrapError`, `DecryptError`) is not
   modelled.
 - `DecodePacket` and the version check are not modelled.
+- No Go KEM is proven to be an instance of `KEM`, and the decapsulation
+  failure probability of the lattice schemes is not modelled.
 - Nothing about an adversary is modelled. That is steps 2 to 4 of the plan.
