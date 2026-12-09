@@ -36,7 +36,9 @@ Files: `PqSphinx/Bytes.lean` (byte strings and XOR), `LenCodec.lean`
 (P2), `RoundTrip.lean` (P1), `Safety.lean` (P3), `Kem.lean` (the KEM
 structure and the hybrid), `KemPacket.lean` (P1 over a KEM),
 `KemDH.lean` (a Diffie-Hellman KEM over an abstract group),
-`KemExample.lean` (a toy instance and the axiom report).
+`KemExample.lean` (a toy instance and the axiom report), `Failure.lean`
+(the failure message) and `FailureExample.lean` (its toy route and axiom
+report). The failure message has [its own section](#the-failure-message).
 
 ## What is abstracted
 
@@ -176,8 +178,12 @@ read comes from a SHAKE-256 stream seeded by the route's name.
 The generator's summary line, on 2026-12-08:
 
 ```text
-vectors: 4 routes; corpus: 38 routes; hops over both: 327; peel cases: 39 (9 accepted, 30 rejected); refused routes: 5
+vectors: 4 routes; corpus: 38 routes; hops over both: 327; peel cases: 39 (9 accepted, 30 rejected); refused routes: 5; failure cases: 32 (23 attributed)
 ```
+
+The failure cases at the end of that line are described in
+[the failure message's section](#checked-against-the-go-code); the table
+below is about packets.
 
 | Data | Count | What the model must do |
 |---|---:|---|
@@ -294,6 +300,131 @@ rebuild of the old vector check took 7.1 s and a clean `lake build` of the
 whole project 8.2 s; after it, `Check.lean` builds in 1.5 s, `Data.lean`
 (about 6.2 MB) in 0.5 s, and a clean `lake build` takes 8.4 s.
 
+## The failure message
+
+`PqSphinx/Failure.lean` models `failure.go` in the style of the packet
+model: each hop's `ammag` stream is an arbitrary keystream and its `um`
+HMAC an arbitrary function whose output is `H` bytes. `EncryptError`,
+`encryptError`, `WrapError` and `DecryptError` each have a counterpart.
+`decryptLoop` keeps the shape of the Go loop: it strips every layer, and the
+first hop whose HMAC verifies is the origin, with later matches ignored.
+`Verdict` names Go's four outcomes: a packet under 36 bytes, no hop
+matching, a matching hop whose length field overruns the body, and success.
+
+### What is proven
+
+All five theorems are checked by `lake build` with no `sorry`, and
+`#print axioms` reports only `propext`, `Classical.choice` and `Quot.sound`
+for each.
+
+| Theorem | Statement | Hypotheses |
+|---|---|---|
+| `decryptError_roundTrip` | On a route of any length, a failure built by hop `i` with any message under `2^16` bytes and any pad length, carried back through hops `i-1` to `0`, is attributed by the origin to hop `i` with the original message. | Hop `i`'s MAC is `H` bytes; `NoTag` for the hops before `i`. |
+| `EncryptError_roundTrip` | The same for a packet `EncryptError` accepted. | The same. |
+| `decryptError_corrupt` | If hop `c` emits any packet `y` and the hops before it carry it back honestly, the origin's verdict is the verdict of the route from hop `c` onward on `y`, with indices shifted by `c`. | `NoTag` for the hops before `c` on `y`. |
+| `decryptError_corrupt_origin` | Under the same hypothesis the origin names hop `c`, a hop after it, or no hop. | The same. |
+| `decryptError_origin_verifies` | Whatever packet arrives, if the origin names hop `j`, then hop `j`'s HMAC verifies on the packet with the layers of hops `0` to `j` stripped, and no earlier hop's HMAC verified on the packet it received. | None. |
+
+`NoTag hs x` is the one named assumption. It says that no hop of `hs` finds
+its own valid HMAC on the packet it received when `x` is carried back
+through `hs`. Hop `j` receives exactly what the origin holds after stripping
+layers `0` to `j`, so this is the condition under which the origin's loop
+passes over those hops. For an honest failure it is the event that no hop
+before the failing one sees a chance HMAC match, which for HMAC-SHA256
+under keys an attacker does not know is a `2^-256` event per hop; that
+figure is argued, not proven here. For a packet a corrupting hop emitted, it
+is the event that the corrupter did not forge the HMAC of an honest hop
+closer to the origin. Unforgeability is not proven; it is what the
+hypothesis assumes.
+
+So the answer to what attribution means under corruption, from the code:
+a hop that alters the return path can make the origin name itself (by
+authenticating its own failure), a hop farther from the origin (only by
+forwarding a packet that verifies under that hop's key, which needs a
+forgery or a replay of that hop's own output), or no hop. It cannot make
+the origin name a hop closer to the origin without that hop's `um` key. It
+is not "at or before the corrupter": the blame can only land at the
+corrupter or beyond it. And a corrupting hop is not itself identified,
+since a bit flip gives no origin at all; BOLT 4's attributable failures
+exist for that reason, and the Go code does not implement them.
+
+The round trip needs no hypothesis on the hops after the failing one,
+because of the first-match rule. A mutation that let a later match
+override an earlier one breaks `decryptLoop_found` and with it the round
+trip proof. The notebook's hand mutation pass recorded dropping the
+first-match condition as an equivalent mutant; the proof shows it is
+equivalent only when no hop after the origin also verifies, which is an
+HMAC coincidence the round trip does not otherwise need to assume away.
+
+### What the model shows about the Go code
+
+`FailureExample.lean` runs the model on a four-hop toy route with a toy
+three-byte MAC. Its `#guard` commands check the round trip at every
+position, that each of the packet's bytes flipped in turn gives no origin,
+that `EncryptError` pads to 256 bytes and refuses `2^16` bytes, the
+36-byte floor, and that a hop which authenticates a length field of
+`0xffff` is named as malformed. Two more record properties no theorem
+states. A hop that can produce hop 0's HMAC and does so gets hop 0
+blamed, so `NoTag` cannot be dropped from `decryptError_corrupt_origin`.
+And the pad length field is never read: a body whose pad length says 200
+with no padding after it is accepted, in the model and, by the data below,
+in Go.
+
+### Checked against the Go code
+
+`gen/failure.go` writes 32 failure packets into `Data.lean`, each with the
+verdict `DecryptError` gave, and `PqSphinxVectors/FailureCheck.lean` runs
+the model on them. Each hop's `um` HMAC is computed in Lean under the key
+`deriveKey` derives from the shared secret; the `ammag` stream is the
+ChaCha20 output the generator recorded. The shared secrets are 32 bytes
+from a seeded stream, not KEM outputs, since the failure path uses only the
+secret.
+
+| Cases | Count | Go's verdict |
+|---|---:|---|
+| Each of 5 positions on a 5-hop route, with messages of 0, 25, 256 and 1,000 bytes | 20 | attributed |
+| The 25-byte case at each position with one bit flipped | 5 | no origin |
+| Hop 2 authenticates a length field of `0xffff`, one at the bound, one past it, and a wrong pad length | 4 | malformed, attributed, malformed, attributed |
+| 35 bytes; 36 random bytes | 2 | short; no origin |
+| The BOLT 4 "Returning Errors" vector, 5 hops, pad length 704 | 1 | attributed |
+
+For the 21 cases built honestly, the BOLT 4 vector among them, the model's
+`encryptError` and `wrapErr` must rebuild the packet after every hop's
+layer byte for byte, and for those with the default pad `EncryptError` must
+too. For all 32, `decryptError` must return what `DecryptError` returned:
+the same outcome, index and message. The counts are stated in `#guard`s, so
+a case dropped from the generator fails the build. So the model reproduces
+an implementation-independent vector, not only the Go code.
+
+To show the check bites, one thing was altered at a time on a scratch copy
+and `lake build` run. A hex digit of the BOLT 4 vector's third layer, of its
+message, of a hop's secret, of a hop's stream, and of a packet at the origin
+each failed `failures.all buildMatches`, and the last three
+`failures.all decryptMatches` too. A malformed verdict changed to no origin,
+and a byte of the message returned for the wrong-pad case, each failed
+`decryptMatches`. The `um` label changed to `mu` in the check failed both.
+In the model, removing the length check in `parseBody` failed the
+malformed guard of `FailureExample.lean`, and with that guard removed,
+`failures.all decryptMatches`. Four more mutations of `Failure.lean` each
+break a proof: `u16` written little-endian, the length check off by one,
+the MAC taken over the whole packet instead of the body (these three also
+fail guards of `FailureExample.lean`), and a later match allowed to
+override the first, which fails only the proofs, since no toy or Go case
+has two hops verify.
+
+### Not covered
+
+The `um` and `ammag` keys are derived in Lean for the check but the
+theorems take each hop's two functions as given, so key derivation is
+outside them, as in the packet model. ChaCha20 is not in Lean. The model
+does not say that `EncryptError` hides the message length, that the time
+`DecryptError` takes is independent of the origin's position, or anything
+else about an adversary; `decryptError_corrupt_origin` is a statement about
+which verdicts are reachable given that a forgery did not happen, not a
+proof that it cannot. BOLT 4's attributable failures are not implemented,
+so not modelled. The Go code is not proven to match the model; the link is
+the transcription and the 32 cases above.
+
 ## Shape, for later proofs about the Go code
 
 The definitions are plain functions over `List UInt8` with no proof-specific
@@ -317,8 +448,6 @@ packet model and changes nothing it proves.
 - The model is a transcription, not an extraction. Nothing connects it to the
   Go source mechanically, so a later change to `packet.go` or `process.go`
   can leave it stale; the vector check catches some of that.
-- The failure path (`EncryptError`, `WrapError`, `DecryptError`) is not
-  modelled.
 - `DecodePacket` and the version check are not modelled.
 - No Go KEM is proven to be an instance of `KEM`, and the decapsulation
   failure probability of the lattice schemes is not modelled.
