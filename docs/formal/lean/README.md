@@ -160,37 +160,139 @@ is about security: that a hybrid stays IND-CCA2 when one half is broken is
 a statement about probabilistic adversaries, which a structure field does
 not express.
 
-## The check against the test vectors
+## The check against the Go code
 
-`PqSphinxVectors/Check.lean` runs the model on every route in
-`testdata/vectors.json`, with the real ChaCha20 keystreams and the BigSize
-codec, and fails the build if any `#guard` fails. The fourth route, a
-DHKEM-P521+ML-KEM-768 hybrid, was added on 2026-12-07 and `Data.lean`
-regenerated with `make lean-vectors`; `make lean` was run after that and
-passed on all four routes. It checks that the wrap
-reproduces every hop's packet, that the filler equals the tail of the final
-hop's routing info, that peeling each recorded packet gives the recorded
-payload and the next recorded packet, and that delivering the first packet
-yields every payload.
+`PqSphinxVectors/Check.lean` runs the model on what the Go code did and fails
+the build if any `#guard` fails. The data is `PqSphinxVectors/Data.lean`,
+written by `gen/` (`make lean-vectors`), which builds routes with `NewPacket`,
+walks them hop by hop with `DecodePacket` and `Process`, and records every
+packet. `make lean` regenerates it and fails if the committed file differs, so
+a change to the packet code that moves a byte shows up as stale data. The
+generator is deterministic: every key, payload, associated data and random
+read comes from a SHAKE-256 stream seeded by the route's name.
 
-`gen/main.go` extracts the data. It derives each hop's `rho` stream from
-the shared secret in the vector, re-implementing `deriveKey` rather than
-calling the unexported helper.
+### What is compared
 
-Two inputs are not computed from first principles. Each hop's MAC is the
-constant HMAC recorded in its packet, so the check says nothing about what
-the HMAC covers. And the padding, which the Go code draws from a seeded
-SHAKE-256 stream, is recovered from the final hop's packet, so the padding
-region of the final hop's routing info agrees by construction. Each built
-packet's own ciphertext and HMAC fields also agree by construction. What is
-computed is every routing info, including the next ciphertext and next HMAC
-inside each frame, and all of every earlier hop's routing info.
+The generator's summary line, on 2026-12-08:
 
-The vectors' payloads are all under 253 bytes, so only the one-byte BigSize
-form is checked against Go output; the three longer forms rest on
-`bigSize_lawful` alone. The single-hop route has an empty filler.
-Corrupting one recorded byte of the first hop's routing info, or one stream
-byte past `R`, fails the build.
+```text
+vectors: 4 routes; corpus: 38 routes; hops over both: 327; peel cases: 39 (9 accepted, 30 rejected); refused routes: 5
+```
+
+| Data | Count | What the model must do |
+|---|---:|---|
+| Routes of `testdata/vectors.json`, rebuilt and checked byte for byte against the file | 4 | Reproduce every hop's packet by `wrap`, the filler, every `peel`, and `deliver`. |
+| Corpus routes | 38 | The same. |
+| Hops over both, each a packet wrapped and a packet peeled | 327 | |
+| Single packets `Process` accepted (4 final, 5 forwarding) | 9 | `peel` accepts with the same payload and next packet. |
+| Single packets `Process` rejected (13 `ErrFrame`, 12 `ErrHMAC`, 4 `ErrPacketSize`, 1 `ErrVersion`) | 30 | `peel` rejects, and the first of its tests to fail names the same class. |
+| Routes `NewPacket` refused with `ErrRoute` | 5 | `wrap` returns `none`. |
+
+The corpus has every hop count from 1 to 20 on DHKEM-secp256k1 with the
+routing info `NewParams` gives for 20 hops (3,267 bytes), 99-byte payloads,
+the 20-hop route filling it exactly; the same 20 hops one byte short; 50 empty
+payloads, the most hops that routing info holds, filling it exactly; single
+hops with payloads of 0, 1, 252, 253 and 254 bytes; a route mixing those
+lengths at forwarding hops, once filling the routing info and once a byte
+short; the largest routing info a packet with a 33-byte ciphertext can have
+(65,467 bytes), carrying payloads of 60,000 and 5,364 bytes, and separately
+the largest payload any packet can carry, 65,432 bytes; and routes on
+ML-KEM-512, ML-KEM-1024, Kaiburr-1792, DHKEM-secp384k1, DHKEM-P521 and two
+ML-KEM-1024 hybrids. With the four vector routes that is ten schemes, and
+`Check.lean` states each of these properties as its own `#guard`, so a
+generator change that drops one fails the build.
+
+The single packets share one hop (DHKEM-secp256k1, 400 bytes of routing
+info). Some are the honest packet altered in transit: the version byte, three
+ciphertext bytes, four routing-info bytes, two HMAC bytes, the associated data
+(altered and empty), an all-zero HMAC, and the ciphertext or routing info a
+byte short or long. The rest are what a faulty sender could build, with a
+valid HMAC, so `Process` reaches the frame parser: a payload at the first
+bound and one byte past it, a forwarding frame ending exactly at `R` and one
+byte past it, minimal prefixes on each side of 253, non-minimal three-, five-
+and nine-byte prefixes, minimal five- and nine-byte prefixes up to `2^64 - 1`,
+a zero next HMAC with a next ciphertext after it (final, in both), next HMACs
+zero but for one byte (forwarding, in both), and an empty forwarding payload.
+
+### Holes closed
+
+**The HMAC is computed.** `PqSphinxHarness/Sha256.lean` is SHA-256 and
+HMAC-SHA256 in about 100 lines of code with no dependencies, checked by 13 known
+answers: the three FIPS 180-2 examples and the million-`a` message, six
+lengths on each side of the padding boundaries, and RFC 4231 cases 1, 2 and 6.
+Each hop's MAC is HMAC-SHA256 under the `mu` key derived from the hop's shared
+secret, over the version byte, the ciphertext, the routing info and the
+associated data. Every packet the model builds or peels is compared with its
+HMAC, so the check now covers what the Go HMAC covers and in what order.
+
+**The padding is Go's.** The generator wraps the random source and keeps what
+`NewPacket` read; it checks that the read was one encapsulation seed per hop
+followed by `R` bytes, and passes those `R` bytes to `wrap`. The final hop's
+routing info is then computed in full. Padding bytes that a full route shifts
+out of the routing info never reach the wire, so they are not checked by
+anything; altering one of them changes nothing, which was tried.
+
+**The longer BigSize forms meet Go output.** Payloads of 253, 254, 5,364,
+60,000 and 65,432 bytes exercise the three-byte form in packets Go built. No
+packet `Params.Validate` accepts can carry a payload over 65,535 bytes, since
+it caps a packet at 65,533 bytes, so the five- and nine-byte forms appear only
+in the single packets, where `Process` and `peel` both reject them: as
+non-minimal, or as overrunning the routing info.
+
+**The sample.** From four routes and 8 hops to 42 routes and 327 hops, plus
+the 39 single packets and 5 refused routes.
+
+### Holes left
+
+The keystream is supplied: the generator derives the `rho` key and writes the
+ChaCha20 bytes each hop reads, and positions past them read as zero, so a
+model that read further than Go would fail. ChaCha20 is not in Lean. The
+shared secret is supplied too: it is the secret `Process` returned, and
+decapsulation is not modelled. Where a single packet alters the ciphertext,
+`Process` decapsulates to another secret and fails the HMAC, while the model
+keeps the honest secret and fails the HMAC because the ciphertext it covers
+changed; both reject, for that one different reason. The version check is
+not in `peel`; `classify` states it, and the case with an altered version
+byte also requires `peel` to reject, which it does because the HMAC covers
+the version. The refused routes test only the route-length check, since
+`NewPacket` rejects them before any key is used. The 9 accepted single packets
+and the 327 hops are positive agreement; none of this is a proof that the
+model and the Go code agree on inputs not in the data.
+
+### Showing the check is not vacuous
+
+On a scratch copy of this directory, one byte or field of `Data.lean` was
+altered at a time and `lake build` run. Each of these failed the build at the
+`#guard` named: a payload byte of the mixed route, a routing-info byte of hop
+5 of the ten-hop route, the ciphertext of its hop 6 (which hop 5's frame
+carries), a keystream byte of its hop 3 inside `R`, a keystream byte past `R`
+at a forwarding hop of the twenty-hop route, a shared-secret byte, an
+associated-data byte, a recorded HMAC byte, and a payload byte of the largest
+route, all at `corpus.all routeMatches`; the first routing-info byte of the
+first vector, at `vectors.all routeMatches`; the surviving padding byte of a
+route one byte short of full; a single packet's verdict changed from
+`ErrFrame` to `ErrHMAC`, another's from `forward` to `final`, an accepted
+packet's payload byte, and a forwarded packet's routing-info byte, all at
+`peelCases.all caseMatches`; and a refused route's verdict, at the refused
+check. One SHA-256 known answer altered fails its own `#guard`, and one word
+of the initial hash state altered fails all 13. A padding byte of the
+twenty-hop route, which fills the routing info, did not fail the build, as
+expected: that byte is shifted out.
+
+### Build time
+
+The comparisons live in their own library, `PqSphinxHarness`, which
+`lakefile.toml` precompiles together with `PqSphinx`, so the model runs as
+native code. The first version of this check had not finished after several
+minutes. Most of that was a keystream closure the compiler eta-expanded, so
+that every stream byte read converted the whole recorded list to an array:
+with the model native, wrapping the twenty-hop route took 4.1 s with that
+closure and 10 ms without it. `arrayStream` now takes the array as an
+argument. Measured
+on 2026-12-08 on a machine shared with other builds: before this change, a
+rebuild of the old vector check took 7.1 s and a clean `lake build` of the
+whole project 8.2 s; after it, `Check.lean` builds in 1.5 s, `Data.lean`
+(about 6.2 MB) in 0.5 s, and a clean `lake build` takes 8.4 s.
 
 ## Shape, for later proofs about the Go code
 
