@@ -1,0 +1,6 @@
+# Translate only the BigSize codec, frameSize and generateFiller. Every other
+# declaration is axiomatized (a name with no body). keystream and deriveKey are
+# axiomatized, so generateFiller's translation calls opaque names for them.
+translate = ["!*", "bigSizeLen", "appendBigSize", "readBigSize", "errBigSize",
+  "frameSize", "HMACSize", "xorBytes", "generateFiller"]
+imports = ["!*", "encoding/binary", "errors"]
