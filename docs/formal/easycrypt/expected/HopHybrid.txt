@@ -1,0 +1,473 @@
+* In [lemmas or axioms]:
+
+(* HybridFirst.hybrid_cca_first (shorten name: hybrid_cca_first) *)
+lemma hybrid_cca_first:
+  forall (A(O : KEMH.Oracles_CCA) <:
+           INDH.Adv_INDCCA{-KEM1.O_CCA2_Default, -KEMH.O_CCA2_Default, -RFt.RF, -PRFF.PRF, -B1V, -C1V}),
+    (forall (c c' : ct1 * ct2), c.`1 = c'.`1 => c <> c' => in1 c <> in1 c') =>
+    (forall (pk : pk1) (sk : sk1) (s : key) (c : ct1),
+       (pk, sk) \in kg1 => (s, c) \in enc1 pk => dec1 sk c = Some s) =>
+    forall &m,
+      `|Pr[INDH.IND_CCA_P(H, KEMH.O_CCA2_Default, A).main(false) @ &m : res] -
+        Pr[INDH.IND_CCA_P(H, KEMH.O_CCA2_Default, A).main(true) @ &m : res]| <=
+      `|Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RealKey, A)).main
+           (false) @ &m : res] -
+        Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RealKey, A)).main
+           (true) @ &m : res]| +
+      `|Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RandKey, A)).main
+           (false) @ &m : res] -
+        Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RandKey, A)).main
+           (true) @ &m : res]| +
+      `|Pr[PRFt.IND(PRFF.PRF, C1(RealKey, A)).main() @ &m : res] -
+        Pr[PRFt.IND(RFt.RF, C1(RealKey, A)).main() @ &m : res]| +
+      `|Pr[PRFt.IND(PRFF.PRF, C1(RandKey, A)).main() @ &m : res] -
+        Pr[PRFt.IND(RFt.RF, C1(RandKey, A)).main() @ &m : res]|.
+
+* In [lemmas or axioms]:
+
+(* HybridFirst.hybrid_cca_first_delta (shorten name: hybrid_cca_first_delta) *)
+lemma hybrid_cca_first_delta:
+  forall (A(O : KEMH.Oracles_CCA) <:
+           INDH.Adv_INDCCA{-KEM1.O_CCA2_Default, -KEMH.O_CCA2_Default, -RFt.RF, -PRFF.PRF, -B1V, -C1V}),
+    (forall (c c' : ct1 * ct2), c.`1 = c'.`1 => c <> c' => in1 c <> in1 c') =>
+    (forall (O <: KEMH.Oracles_CCA{-A}),
+       islossless O.decaps => islossless A(O).distinguish) =>
+    forall &m,
+      `|Pr[INDH.IND_CCA_P(H, KEMH.O_CCA2_Default, A).main(false) @ &m : res] -
+        Pr[INDH.IND_CCA_P(H, KEMH.O_CCA2_Default, A).main(true) @ &m : res]| <=
+      `|Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RealKey, A)).main
+           (false) @ &m : res] -
+        Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RealKey, A)).main
+           (true) @ &m : res]| +
+      `|Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RandKey, A)).main
+           (false) @ &m : res] -
+        Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RandKey, A)).main
+           (true) @ &m : res]| +
+      `|Pr[PRFt.IND(PRFF.PRF, C1(RealKey, A)).main() @ &m : res] -
+        Pr[PRFt.IND(RFt.RF, C1(RealKey, A)).main() @ &m : res]| +
+      `|Pr[PRFt.IND(PRFF.PRF, C1(RandKey, A)).main() @ &m : res] -
+        Pr[PRFt.IND(RFt.RF, C1(RandKey, A)).main() @ &m : res]| +
+      2%r * Pr[KEM1.Correctness(K1).main() @ &m : !res].
+
+* In [lemmas or axioms]:
+
+(* HybridSecond.hybrid_cca_second (shorten name: hybrid_cca_second) *)
+lemma hybrid_cca_second:
+  forall (A(O : KEMH.Oracles_CCA) <:
+           INDH.Adv_INDCCA{-KEM2.O_CCA2_Default, -KEMH.O_CCA2_Default, -RFt.RF, -PRFF.PRF, -B2V, -C2V}),
+    (forall (c c' : ct1 * ct2), c.`2 = c'.`2 => c <> c' => in2 c <> in2 c') =>
+    (forall (pk : pk2) (sk : sk2) (s : key) (c : ct2),
+       (pk, sk) \in kg2 => (s, c) \in enc2 pk => dec2 sk c = Some s) =>
+    forall &m,
+      `|Pr[INDH.IND_CCA_P(H, KEMH.O_CCA2_Default, A).main(false) @ &m : res] -
+        Pr[INDH.IND_CCA_P(H, KEMH.O_CCA2_Default, A).main(true) @ &m : res]| <=
+      `|Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RealKey, A)).main
+           (false) @ &m : res] -
+        Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RealKey, A)).main
+           (true) @ &m : res]| +
+      `|Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RandKey, A)).main
+           (false) @ &m : res] -
+        Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RandKey, A)).main
+           (true) @ &m : res]| +
+      `|Pr[PRFt.IND(PRFF.PRF, C2(RealKey, A)).main() @ &m : res] -
+        Pr[PRFt.IND(RFt.RF, C2(RealKey, A)).main() @ &m : res]| +
+      `|Pr[PRFt.IND(PRFF.PRF, C2(RandKey, A)).main() @ &m : res] -
+        Pr[PRFt.IND(RFt.RF, C2(RandKey, A)).main() @ &m : res]|.
+
+* In [lemmas or axioms]:
+
+(* HybridSecond.hybrid_cca_second_delta (shorten name: hybrid_cca_second_delta) *)
+lemma hybrid_cca_second_delta:
+  forall (A(O : KEMH.Oracles_CCA) <:
+           INDH.Adv_INDCCA{-KEM2.O_CCA2_Default, -KEMH.O_CCA2_Default, -RFt.RF, -PRFF.PRF, -B2V, -C2V}),
+    (forall (c c' : ct1 * ct2), c.`2 = c'.`2 => c <> c' => in2 c <> in2 c') =>
+    (forall (O <: KEMH.Oracles_CCA{-A}),
+       islossless O.decaps => islossless A(O).distinguish) =>
+    forall &m,
+      `|Pr[INDH.IND_CCA_P(H, KEMH.O_CCA2_Default, A).main(false) @ &m : res] -
+        Pr[INDH.IND_CCA_P(H, KEMH.O_CCA2_Default, A).main(true) @ &m : res]| <=
+      `|Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RealKey, A)).main
+           (false) @ &m : res] -
+        Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RealKey, A)).main
+           (true) @ &m : res]| +
+      `|Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RandKey, A)).main
+           (false) @ &m : res] -
+        Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RandKey, A)).main
+           (true) @ &m : res]| +
+      `|Pr[PRFt.IND(PRFF.PRF, C2(RealKey, A)).main() @ &m : res] -
+        Pr[PRFt.IND(RFt.RF, C2(RealKey, A)).main() @ &m : res]| +
+      `|Pr[PRFt.IND(PRFF.PRF, C2(RandKey, A)).main() @ &m : res] -
+        Pr[PRFt.IND(RFt.RF, C2(RandKey, A)).main() @ &m : res]| +
+      2%r * Pr[KEM2.Correctness(K2).main() @ &m : !res].
+
+* In [lemmas or axioms]:
+
+(* MultiChal.mc_from_single (shorten name: mc_from_single) *)
+lemma mc_from_single:
+  forall (A(O : KEM.Oracles_CCA) <: Adv_MC{-KEM.O_CCA2_Default, -MCO, -RV}),
+    0 < q =>
+    forall &m,
+      `|Pr[MC(A).main(false) @ &m : res] - Pr[MC(A).main(true) @ &m : res]| =
+      q%r *
+      `|Pr[IND.IND_CCA_P(K, KEM.O_CCA2_Default, B(A)).main(false) @ &m : res] -
+        Pr[IND.IND_CCA_P(K, KEM.O_CCA2_Default, B(A)).main(true) @ &m : res]|.
+
+* In [lemmas or axioms]:
+
+(* HybridMulti.hybrid_mc_first (shorten name: hybrid_mc_first) *)
+lemma hybrid_mc_first:
+  forall (A(O : MCH.KEM.Oracles_CCA) <:
+           MCH.Adv_MC{-KEM1.O_CCA2_Default, -KEMH.O_CCA2_Default, -RFt.RF, -PRFF.PRF, -B1V, -C1V, -MCH.KEM.O_CCA2_Default, -MCH.MCO, -MCH.RV}),
+    0 < MCH.q =>
+    (forall (c c' : ct1 * ct2), c.`1 = c'.`1 => c <> c' => in1 c <> in1 c') =>
+    (forall (pk : pk1) (sk : sk1) (s : key) (c : ct1),
+       (pk, sk) \in kg1 => (s, c) \in enc1 pk => dec1 sk c = Some s) =>
+    forall &m,
+      `|Pr[MCH.MC(A).main(false) @ &m : res] -
+        Pr[MCH.MC(A).main(true) @ &m : res]| <=
+      MCH.q%r *
+      (`|Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RealKey, MCH.B(A))).main
+            (false) @ &m : res] -
+         Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RealKey, MCH.B(A))).main
+            (true) @ &m : res]| +
+       `|Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RandKey, MCH.B(A))).main
+            (false) @ &m : res] -
+         Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RandKey, MCH.B(A))).main
+            (true) @ &m : res]| +
+       `|Pr[PRFt.IND(PRFF.PRF, C1(RealKey, MCH.B(A))).main() @ &m : res] -
+         Pr[PRFt.IND(RFt.RF, C1(RealKey, MCH.B(A))).main() @ &m : res]| +
+       `|Pr[PRFt.IND(PRFF.PRF, C1(RandKey, MCH.B(A))).main() @ &m : res] -
+         Pr[PRFt.IND(RFt.RF, C1(RandKey, MCH.B(A))).main() @ &m : res]|).
+
+* In [lemmas or axioms]:
+
+(* HybridMulti.hybrid_mc_first_delta (shorten name: hybrid_mc_first_delta) *)
+lemma hybrid_mc_first_delta:
+  forall (A(O : MCH.KEM.Oracles_CCA) <:
+           MCH.Adv_MC{-KEM1.O_CCA2_Default, -KEMH.O_CCA2_Default, -RFt.RF, -PRFF.PRF, -B1V, -C1V, -MCH.KEM.O_CCA2_Default, -MCH.MCO, -MCH.RV}),
+    0 < MCH.q =>
+    (forall (c c' : ct1 * ct2), c.`1 = c'.`1 => c <> c' => in1 c <> in1 c') =>
+    (forall (pk : pk1), is_lossless (enc1 pk)) =>
+    (forall (pk : pk2), is_lossless (enc2 pk)) =>
+    (forall (O <: MCH.KEM.Oracles_CCA{-A}),
+       islossless O.decaps => islossless A(O).distinguish) =>
+    forall &m,
+      `|Pr[MCH.MC(A).main(false) @ &m : res] -
+        Pr[MCH.MC(A).main(true) @ &m : res]| <=
+      MCH.q%r *
+      (`|Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RealKey, MCH.B(A))).main
+            (false) @ &m : res] -
+         Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RealKey, MCH.B(A))).main
+            (true) @ &m : res]| +
+       `|Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RandKey, MCH.B(A))).main
+            (false) @ &m : res] -
+         Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RandKey, MCH.B(A))).main
+            (true) @ &m : res]| +
+       `|Pr[PRFt.IND(PRFF.PRF, C1(RealKey, MCH.B(A))).main() @ &m : res] -
+         Pr[PRFt.IND(RFt.RF, C1(RealKey, MCH.B(A))).main() @ &m : res]| +
+       `|Pr[PRFt.IND(PRFF.PRF, C1(RandKey, MCH.B(A))).main() @ &m : res] -
+         Pr[PRFt.IND(RFt.RF, C1(RandKey, MCH.B(A))).main() @ &m : res]| +
+       2%r * Pr[KEM1.Correctness(K1).main() @ &m : !res]).
+
+* In [lemmas or axioms]:
+
+(* HybridMulti.hybrid_mc_second (shorten name: hybrid_mc_second) *)
+lemma hybrid_mc_second:
+  forall (A(O : MCH.KEM.Oracles_CCA) <:
+           MCH.Adv_MC{-KEM2.O_CCA2_Default, -KEMH.O_CCA2_Default, -RFt.RF, -PRFF.PRF, -B2V, -C2V, -MCH.KEM.O_CCA2_Default, -MCH.MCO, -MCH.RV}),
+    0 < MCH.q =>
+    (forall (c c' : ct1 * ct2), c.`2 = c'.`2 => c <> c' => in2 c <> in2 c') =>
+    (forall (pk : pk2) (sk : sk2) (s : key) (c : ct2),
+       (pk, sk) \in kg2 => (s, c) \in enc2 pk => dec2 sk c = Some s) =>
+    forall &m,
+      `|Pr[MCH.MC(A).main(false) @ &m : res] -
+        Pr[MCH.MC(A).main(true) @ &m : res]| <=
+      MCH.q%r *
+      (`|Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RealKey, MCH.B(A))).main
+            (false) @ &m : res] -
+         Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RealKey, MCH.B(A))).main
+            (true) @ &m : res]| +
+       `|Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RandKey, MCH.B(A))).main
+            (false) @ &m : res] -
+         Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RandKey, MCH.B(A))).main
+            (true) @ &m : res]| +
+       `|Pr[PRFt.IND(PRFF.PRF, C2(RealKey, MCH.B(A))).main() @ &m : res] -
+         Pr[PRFt.IND(RFt.RF, C2(RealKey, MCH.B(A))).main() @ &m : res]| +
+       `|Pr[PRFt.IND(PRFF.PRF, C2(RandKey, MCH.B(A))).main() @ &m : res] -
+         Pr[PRFt.IND(RFt.RF, C2(RandKey, MCH.B(A))).main() @ &m : res]|).
+
+* In [lemmas or axioms]:
+
+(* HybridMulti.hybrid_mc_second_delta (shorten name: hybrid_mc_second_delta) *)
+lemma hybrid_mc_second_delta:
+  forall (A(O : MCH.KEM.Oracles_CCA) <:
+           MCH.Adv_MC{-KEM2.O_CCA2_Default, -KEMH.O_CCA2_Default, -RFt.RF, -PRFF.PRF, -B2V, -C2V, -MCH.KEM.O_CCA2_Default, -MCH.MCO, -MCH.RV}),
+    0 < MCH.q =>
+    (forall (c c' : ct1 * ct2), c.`2 = c'.`2 => c <> c' => in2 c <> in2 c') =>
+    (forall (pk : pk1), is_lossless (enc1 pk)) =>
+    (forall (pk : pk2), is_lossless (enc2 pk)) =>
+    (forall (O <: MCH.KEM.Oracles_CCA{-A}),
+       islossless O.decaps => islossless A(O).distinguish) =>
+    forall &m,
+      `|Pr[MCH.MC(A).main(false) @ &m : res] -
+        Pr[MCH.MC(A).main(true) @ &m : res]| <=
+      MCH.q%r *
+      (`|Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RealKey, MCH.B(A))).main
+            (false) @ &m : res] -
+         Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RealKey, MCH.B(A))).main
+            (true) @ &m : res]| +
+       `|Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RandKey, MCH.B(A))).main
+            (false) @ &m : res] -
+         Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RandKey, MCH.B(A))).main
+            (true) @ &m : res]| +
+       `|Pr[PRFt.IND(PRFF.PRF, C2(RealKey, MCH.B(A))).main() @ &m : res] -
+         Pr[PRFt.IND(RFt.RF, C2(RealKey, MCH.B(A))).main() @ &m : res]| +
+       `|Pr[PRFt.IND(PRFF.PRF, C2(RandKey, MCH.B(A))).main() @ &m : res] -
+         Pr[PRFt.IND(RFt.RF, C2(RandKey, MCH.B(A))).main() @ &m : res]| +
+       2%r * Pr[KEM2.Correctness(K2).main() @ &m : !res]).
+
+* In [lemmas or axioms]:
+
+(* Hop.hop_integrity (shorten name: hop_integrity) *)
+lemma hop_integrity:
+  forall (A(O : HopOracle) <:
+           Adv_Hop{-KEM.O_CCA2_Default, -RFk.RF, -PRFK.PRF, -MACt.Wrap, -HV, -BIV, -DIV}),
+    (forall (pk0 : pk) (sk0 : sk) (s : key) (c : ct),
+       (pk0, sk0) \in kg => (s, c) \in enc pk0 => dec sk0 c = Some s) =>
+    forall &m,
+      Pr[INT(A).main() @ &m : res] <=
+      `|Pr[IND.IND_CCA_P(K, KEM.O_CCA2_Default, BI(A)).main(false) @ &m : res] -
+        Pr[IND.IND_CCA_P(K, KEM.O_CCA2_Default, BI(A)).main(true) @ &m : res]| +
+      `|Pr[PRFk.IND(PRFK.PRF, CI(A)).main() @ &m : res] -
+        Pr[PRFk.IND(RFk.RF, CI(A)).main() @ &m : res]| +
+      Pr[MACt.CMA(HM, DI(A)).main() @ &m : res].
+
+* In [lemmas or axioms]:
+
+(* Hop.hop_integrity_delta (shorten name: hop_integrity_delta) *)
+lemma hop_integrity_delta:
+  forall (A(O : HopOracle) <:
+           Adv_Hop{-KEM.O_CCA2_Default, -RFk.RF, -PRFK.PRF, -MACt.Wrap, -HV, -BIV, -DIV}),
+    (forall (O <: HopOracle{-A}), islossless A(O).choose) =>
+    (forall (O <: HopOracle{-A}),
+       islossless O.process => islossless A(O).attack) =>
+    forall &m,
+      Pr[INT(A).main() @ &m : res] <=
+      `|Pr[IND.IND_CCA_P(K, KEM.O_CCA2_Default, BI(A)).main(false) @ &m : res] -
+        Pr[IND.IND_CCA_P(K, KEM.O_CCA2_Default, BI(A)).main(true) @ &m : res]| +
+      `|Pr[PRFk.IND(PRFK.PRF, CI(A)).main() @ &m : res] -
+        Pr[PRFk.IND(RFk.RF, CI(A)).main() @ &m : res]| +
+      Pr[MACt.CMA(HM, DI(A)).main() @ &m : res] +
+      Pr[KEM.Correctness(K).main() @ &m : !res].
+
+* In [lemmas or axioms]:
+
+(* Hop.hop_secrecy (shorten name: hop_secrecy) *)
+lemma hop_secrecy:
+  forall (A(O : HopOracle) <:
+           Adv_Hop{-KEM.O_CCA2_Default, -RFk.RF, -PRFK.PRF, -HV, -BSV}),
+    (forall (x y : pay), pxor (pxor x y) y = x) =>
+    (forall (x y : pay), pxor x y = pxor y x) =>
+    is_funiform dpay =>
+    forall &m,
+      `|Pr[SEC(RealBody, A).main() @ &m : res] -
+        Pr[SEC(RandBody, A).main() @ &m : res]| <=
+      `|Pr[IND.IND_CCA_P(K, KEM.O_CCA2_Default, BS(RealBody, A)).main
+           (false) @ &m : res] -
+        Pr[IND.IND_CCA_P(K, KEM.O_CCA2_Default, BS(RealBody, A)).main
+           (true) @ &m : res]| +
+      `|Pr[IND.IND_CCA_P(K, KEM.O_CCA2_Default, BS(RandBody, A)).main
+           (false) @ &m : res] -
+        Pr[IND.IND_CCA_P(K, KEM.O_CCA2_Default, BS(RandBody, A)).main
+           (true) @ &m : res]| +
+      `|Pr[PRFk.IND(PRFK.PRF, CS(RealBody, A)).main() @ &m : res] -
+        Pr[PRFk.IND(RFk.RF, CS(RealBody, A)).main() @ &m : res]| +
+      `|Pr[PRFk.IND(PRFK.PRF, CS(RandBody, A)).main() @ &m : res] -
+        Pr[PRFk.IND(RFk.RF, CS(RandBody, A)).main() @ &m : res]| +
+      `|Pr[PRG_Real(DS(A)).main() @ &m : res] -
+        Pr[PRG_Ideal(DS(A)).main() @ &m : res]|.
+
+* In [lemmas or axioms]:
+
+lemma hop_integrity_hybrid_first:
+  forall (A(O : HH.HopOracle) <:
+           HH.Adv_Hop{-KEM1.O_CCA2_Default, -KEMH.O_CCA2_Default, -RFt.RF, -PRFF.PRF, -B1V, -C1V, -HH.KEM.O_CCA2_Default, -HH.RFk.RF, -HH.PRFK.PRF, -HH.MACt.Wrap, -HH.HV, -HH.BIV, -HH.DIV}),
+    (forall (c c' : ct1 * ct2), c.`1 = c'.`1 => c <> c' => in1 c <> in1 c') =>
+    (forall (pk : pk1) (sk : sk1) (s : key) (c : ct1),
+       (pk, sk) \in kg1 => (s, c) \in enc1 pk => dec1 sk c = Some s) =>
+    (forall (O <: HH.HopOracle{-A}), islossless A(O).choose) =>
+    (forall (O <: HH.HopOracle{-A}),
+       islossless O.process => islossless A(O).attack) =>
+    forall &m,
+      Pr[HH.INT(A).main() @ &m : res] <=
+      `|Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RealKey, HH.BI(A))).main
+           (false) @ &m : res] -
+        Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RealKey, HH.BI(A))).main
+           (true) @ &m : res]| +
+      `|Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RandKey, HH.BI(A))).main
+           (false) @ &m : res] -
+        Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default, B1(RandKey, HH.BI(A))).main
+           (true) @ &m : res]| +
+      `|Pr[PRFt.IND(PRFF.PRF, C1(RealKey, HH.BI(A))).main() @ &m : res] -
+        Pr[PRFt.IND(RFt.RF, C1(RealKey, HH.BI(A))).main() @ &m : res]| +
+      `|Pr[PRFt.IND(PRFF.PRF, C1(RandKey, HH.BI(A))).main() @ &m : res] -
+        Pr[PRFt.IND(RFt.RF, C1(RandKey, HH.BI(A))).main() @ &m : res]| +
+      `|Pr[HH.PRFk.IND(HH.PRFK.PRF, HH.CI(A)).main() @ &m : res] -
+        Pr[HH.PRFk.IND(HH.RFk.RF, HH.CI(A)).main() @ &m : res]| +
+      Pr[HH.MACt.CMA(HH.HM, HH.DI(A)).main() @ &m : res] +
+      Pr[KEMH.Correctness(H).main() @ &m : !res].
+
+* In [lemmas or axioms]:
+
+lemma hop_integrity_hybrid_second:
+  forall (A(O : HH.HopOracle) <:
+           HH.Adv_Hop{-KEM2.O_CCA2_Default, -KEMH.O_CCA2_Default, -RFt.RF, -PRFF.PRF, -B2V, -C2V, -HH.KEM.O_CCA2_Default, -HH.RFk.RF, -HH.PRFK.PRF, -HH.MACt.Wrap, -HH.HV, -HH.BIV, -HH.DIV}),
+    (forall (c c' : ct1 * ct2), c.`2 = c'.`2 => c <> c' => in2 c <> in2 c') =>
+    (forall (O <: HH.HopOracle{-A}), islossless A(O).choose) =>
+    (forall (O <: HH.HopOracle{-A}),
+       islossless O.process => islossless A(O).attack) =>
+    forall &m,
+      Pr[HH.INT(A).main() @ &m : res] <=
+      `|Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RealKey, HH.BI(A))).main
+           (false) @ &m : res] -
+        Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RealKey, HH.BI(A))).main
+           (true) @ &m : res]| +
+      `|Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RandKey, HH.BI(A))).main
+           (false) @ &m : res] -
+        Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default, B2(RandKey, HH.BI(A))).main
+           (true) @ &m : res]| +
+      `|Pr[PRFt.IND(PRFF.PRF, C2(RealKey, HH.BI(A))).main() @ &m : res] -
+        Pr[PRFt.IND(RFt.RF, C2(RealKey, HH.BI(A))).main() @ &m : res]| +
+      `|Pr[PRFt.IND(PRFF.PRF, C2(RandKey, HH.BI(A))).main() @ &m : res] -
+        Pr[PRFt.IND(RFt.RF, C2(RandKey, HH.BI(A))).main() @ &m : res]| +
+      2%r * Pr[KEM2.Correctness(K2).main() @ &m : !res] +
+      `|Pr[HH.PRFk.IND(HH.PRFK.PRF, HH.CI(A)).main() @ &m : res] -
+        Pr[HH.PRFk.IND(HH.RFk.RF, HH.CI(A)).main() @ &m : res]| +
+      Pr[HH.MACt.CMA(HH.HM, HH.DI(A)).main() @ &m : res] +
+      Pr[KEMH.Correctness(H).main() @ &m : !res].
+
+* In [lemmas or axioms]:
+
+lemma hop_secrecy_hybrid_first:
+  forall (A(O : HH.HopOracle) <:
+           HH.Adv_Hop{-KEM1.O_CCA2_Default, -KEMH.O_CCA2_Default, -RFt.RF, -PRFF.PRF, -B1V, -C1V, -HH.KEM.O_CCA2_Default, -HH.RFk.RF, -HH.PRFK.PRF, -HH.HV, -HH.BSV}),
+    (forall (c c' : ct1 * ct2), c.`1 = c'.`1 => c <> c' => in1 c <> in1 c') =>
+    (forall (pk : pk1) (sk : sk1) (s : key) (c : ct1),
+       (pk, sk) \in kg1 => (s, c) \in enc1 pk => dec1 sk c = Some s) =>
+    (forall (x y : HH.pay), HH.pxor (HH.pxor x y) y = x) =>
+    (forall (x y : HH.pay), HH.pxor x y = HH.pxor y x) =>
+    is_funiform HH.dpay =>
+    forall &m,
+      `|Pr[HH.SEC(HH.RealBody, A).main() @ &m : res] -
+        Pr[HH.SEC(HH.RandBody, A).main() @ &m : res]| <=
+      `|Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default,
+                  B1(RealKey, HH.BS(HH.RealBody, A))).main(false) @ &m :
+           res] -
+        Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default,
+                  B1(RealKey, HH.BS(HH.RealBody, A))).main(true) @ &m :
+           res]| +
+      `|Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default,
+                  B1(RandKey, HH.BS(HH.RealBody, A))).main(false) @ &m :
+           res] -
+        Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default,
+                  B1(RandKey, HH.BS(HH.RealBody, A))).main(true) @ &m :
+           res]| +
+      `|Pr[PRFt.IND(PRFF.PRF, C1(RealKey, HH.BS(HH.RealBody, A))).main
+           () @ &m : res] -
+        Pr[PRFt.IND(RFt.RF, C1(RealKey, HH.BS(HH.RealBody, A))).main() @ &m :
+           res]| +
+      `|Pr[PRFt.IND(PRFF.PRF, C1(RandKey, HH.BS(HH.RealBody, A))).main
+           () @ &m : res] -
+        Pr[PRFt.IND(RFt.RF, C1(RandKey, HH.BS(HH.RealBody, A))).main() @ &m :
+           res]| +
+      `|Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default,
+                  B1(RealKey, HH.BS(HH.RandBody, A))).main(false) @ &m :
+           res] -
+        Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default,
+                  B1(RealKey, HH.BS(HH.RandBody, A))).main(true) @ &m :
+           res]| +
+      `|Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default,
+                  B1(RandKey, HH.BS(HH.RandBody, A))).main(false) @ &m :
+           res] -
+        Pr[IND1.IND_CCA_P(K1, KEM1.O_CCA2_Default,
+                  B1(RandKey, HH.BS(HH.RandBody, A))).main(true) @ &m :
+           res]| +
+      `|Pr[PRFt.IND(PRFF.PRF, C1(RealKey, HH.BS(HH.RandBody, A))).main
+           () @ &m : res] -
+        Pr[PRFt.IND(RFt.RF, C1(RealKey, HH.BS(HH.RandBody, A))).main() @ &m :
+           res]| +
+      `|Pr[PRFt.IND(PRFF.PRF, C1(RandKey, HH.BS(HH.RandBody, A))).main
+           () @ &m : res] -
+        Pr[PRFt.IND(RFt.RF, C1(RandKey, HH.BS(HH.RandBody, A))).main() @ &m :
+           res]| +
+      `|Pr[HH.PRFk.IND(HH.PRFK.PRF, HH.CS(HH.RealBody, A)).main() @ &m : res] -
+        Pr[HH.PRFk.IND(HH.RFk.RF, HH.CS(HH.RealBody, A)).main() @ &m : res]| +
+      `|Pr[HH.PRFk.IND(HH.PRFK.PRF, HH.CS(HH.RandBody, A)).main() @ &m : res] -
+        Pr[HH.PRFk.IND(HH.RFk.RF, HH.CS(HH.RandBody, A)).main() @ &m : res]| +
+      `|Pr[HH.PRG_Real(HH.DS(A)).main() @ &m : res] -
+        Pr[HH.PRG_Ideal(HH.DS(A)).main() @ &m : res]|.
+
+* In [lemmas or axioms]:
+
+lemma hop_secrecy_hybrid_second:
+  forall (A(O : HH.HopOracle) <:
+           HH.Adv_Hop{-KEM2.O_CCA2_Default, -KEMH.O_CCA2_Default, -RFt.RF, -PRFF.PRF, -B2V, -C2V, -HH.KEM.O_CCA2_Default, -HH.RFk.RF, -HH.PRFK.PRF, -HH.HV, -HH.BSV}),
+    (forall (c c' : ct1 * ct2), c.`2 = c'.`2 => c <> c' => in2 c <> in2 c') =>
+    (forall (O <: HH.HopOracle{-A}), islossless A(O).choose) =>
+    (forall (O <: HH.HopOracle{-A}),
+       islossless O.process => islossless A(O).attack) =>
+    is_lossless HH.dpay =>
+    (forall (x y : HH.pay), HH.pxor (HH.pxor x y) y = x) =>
+    (forall (x y : HH.pay), HH.pxor x y = HH.pxor y x) =>
+    is_funiform HH.dpay =>
+    forall &m,
+      `|Pr[HH.SEC(HH.RealBody, A).main() @ &m : res] -
+        Pr[HH.SEC(HH.RandBody, A).main() @ &m : res]| <=
+      `|Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default,
+                  B2(RealKey, HH.BS(HH.RealBody, A))).main(false) @ &m :
+           res] -
+        Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default,
+                  B2(RealKey, HH.BS(HH.RealBody, A))).main(true) @ &m :
+           res]| +
+      `|Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default,
+                  B2(RandKey, HH.BS(HH.RealBody, A))).main(false) @ &m :
+           res] -
+        Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default,
+                  B2(RandKey, HH.BS(HH.RealBody, A))).main(true) @ &m :
+           res]| +
+      `|Pr[PRFt.IND(PRFF.PRF, C2(RealKey, HH.BS(HH.RealBody, A))).main
+           () @ &m : res] -
+        Pr[PRFt.IND(RFt.RF, C2(RealKey, HH.BS(HH.RealBody, A))).main() @ &m :
+           res]| +
+      `|Pr[PRFt.IND(PRFF.PRF, C2(RandKey, HH.BS(HH.RealBody, A))).main
+           () @ &m : res] -
+        Pr[PRFt.IND(RFt.RF, C2(RandKey, HH.BS(HH.RealBody, A))).main() @ &m :
+           res]| +
+      `|Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default,
+                  B2(RealKey, HH.BS(HH.RandBody, A))).main(false) @ &m :
+           res] -
+        Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default,
+                  B2(RealKey, HH.BS(HH.RandBody, A))).main(true) @ &m :
+           res]| +
+      `|Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default,
+                  B2(RandKey, HH.BS(HH.RandBody, A))).main(false) @ &m :
+           res] -
+        Pr[IND2.IND_CCA_P(K2, KEM2.O_CCA2_Default,
+                  B2(RandKey, HH.BS(HH.RandBody, A))).main(true) @ &m :
+           res]| +
+      `|Pr[PRFt.IND(PRFF.PRF, C2(RealKey, HH.BS(HH.RandBody, A))).main
+           () @ &m : res] -
+        Pr[PRFt.IND(RFt.RF, C2(RealKey, HH.BS(HH.RandBody, A))).main() @ &m :
+           res]| +
+      `|Pr[PRFt.IND(PRFF.PRF, C2(RandKey, HH.BS(HH.RandBody, A))).main
+           () @ &m : res] -
+        Pr[PRFt.IND(RFt.RF, C2(RandKey, HH.BS(HH.RandBody, A))).main() @ &m :
+           res]| +
+      `|Pr[HH.PRFk.IND(HH.PRFK.PRF, HH.CS(HH.RealBody, A)).main() @ &m : res] -
+        Pr[HH.PRFk.IND(HH.RFk.RF, HH.CS(HH.RealBody, A)).main() @ &m : res]| +
+      `|Pr[HH.PRFk.IND(HH.PRFK.PRF, HH.CS(HH.RandBody, A)).main() @ &m : res] -
+        Pr[HH.PRFk.IND(HH.RFk.RF, HH.CS(HH.RandBody, A)).main() @ &m : res]| +
+      `|Pr[HH.PRG_Real(HH.DS(A)).main() @ &m : res] -
+        Pr[HH.PRG_Ideal(HH.DS(A)).main() @ &m : res]| +
+      4%r * Pr[KEM2.Correctness(K2).main() @ &m : !res].
+

@@ -82,6 +82,11 @@ op hop (sk : sk) (c : ct) (body : pay) (a : ad) (t : tag) : pay option =
   if dec sk c = None then None
   else procK (kdf (oget (dec sk c)) Mu) (kdf (oget (dec sk c)) Rho) c body a t.
 
+lemma hop_some (sk : sk) (ks : key) (c : ct) (body : pay) (a : ad) (t : tag) :
+  dec sk c = Some ks =>
+  hop sk c body a t = procK (kdf ks Mu) (kdf ks Rho) c body a t.
+proof. by rewrite /hop => ->. qed.
+
 (* ---------------------------------------------------------------------- *)
 (* The assumptions' games. The KEM and PRF games are the standard
    library's, as in Combiner.ec. *)
@@ -463,7 +468,8 @@ call (_:
 wp.
 call (_: true).
 wp; rnd; wp; rnd; wp; rnd; rnd; auto => />.
-smt(in_fset1 fset0U).
+move=> rL _ eL _ muL _ rhoL _ res0; rewrite fset0U /= => fm ft w h hw.
+by have [-> ne] := h hw; rewrite in_fset1.
 qed.
 
 (* The KEM is perfectly correct. *)
@@ -484,7 +490,7 @@ call (_:
   HV.hdr{1} = BIV.hdr{2} /\
   HV.win{1} = BIV.win{2} /\
   dec KEM.O_CCA2_Default.sk{2} BIV.cs{2} = Some BIV.ks{2}).
-+ by proc; inline *; auto => /> /#.
++ by proc; inline *; auto => />; smt(hop_some).
 wp.
 call (_: true).
 wp; rnd{2}; wp; rnd; wp; rnd; auto => />.
@@ -553,7 +559,7 @@ call (_: dec KEM.O_CCA2_Default.sk BIV.cs <> Some BIV.ks,
   HV.hdr{1} = BIV.hdr{2} /\
   HV.win{1} = BIV.win{2}).
 + exact A_attack_ll.
-+ by proc; inline *; auto => /> /#.
++ by proc; inline *; auto => />; smt(hop_some).
 + by move=> &2 _; proc; inline *; auto.
 + by move=> &1; proc; inline *; auto.
 wp.

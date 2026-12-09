@@ -299,8 +299,8 @@ wp; rnd; wp; rnd.
 while (={chs, j} /\ r{1} = (pk1, sk){2} /\ i{1} = RV.i{2} /\ j{1} <= i{1} /\
        i{1} < q).
 + by auto => /> /#.
-auto => />.
-smt(map_rcons mem_rcons).
+auto => /> rL _; split => [/# | chs j _ nlt _ le_j _ e _ k _].
+by rewrite nlt /= map_rcons mem_rcons /= /#.
 qed.
 
 (* With a fresh key, R at position i is hybrid game i + 1. *)
@@ -332,8 +332,9 @@ wp; rnd; wp; rnd.
 while (={chs, j} /\ r{1} = (pk1, sk){2} /\ i{1} - 1 = RV.i{2} /\
        j{1} <= i{1} - 1 /\ i{1} - 1 < q).
 + by auto => /> /#.
-auto => />.
-smt(map_rcons mem_rcons).
+auto => /> rL _; split => [/# | chs j _ nlt _ le_j _ e _ k _].
+have -> /= : j < i0 + 1 by smt().
+by rewrite map_rcons mem_rcons /= /#.
 qed.
 
 (* The library's game against B is the game against R at a uniformly
@@ -381,8 +382,9 @@ rewrite (eq_big_int _ _ _
 + by move=> i rng_i /=; rewrite (hop_f i &m) // (hop_t i &m).
 rewrite -sumrB.
 rewrite (TR.total_prob_drange (Sf(A))) // (TR.total_prob_drange (St(A))) //=.
-rewrite -!divr_suml.
-smt().
+rewrite -!divr_suml -RField.mulrBl normrM.
+have -> : `|inv q%r| = inv q%r by rewrite ger0_norm // invr_ge0 /#.
+by field => /#.
 qed.
 
 end section.
