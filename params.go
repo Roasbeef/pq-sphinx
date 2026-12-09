@@ -121,6 +121,14 @@ func (p Params) Validate() error {
 		return fmt.Errorf("%w: routing info of %d bytes cannot hold "+
 			"a frame", ErrParams, p.RoutingInfoSize)
 
+	// This case comes before the sum below so that the sum cannot wrap:
+	// a routing info size near the largest int would make the packet
+	// size negative, and the next comparison would then pass.
+	case p.RoutingInfoSize > MaxPacketSize:
+		return fmt.Errorf("%w: routing info of %d bytes exceeds the "+
+			"%d byte message limit", ErrParams, p.RoutingInfoSize,
+			MaxPacketSize)
+
 	case p.PacketSize() > MaxPacketSize:
 		return fmt.Errorf("%w: packet of %d bytes exceeds the %d "+
 			"byte message limit", ErrParams, p.PacketSize(),

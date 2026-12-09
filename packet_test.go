@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"math"
 	"testing"
 
 	"github.com/roasbeef/pq-sphinx/kem"
@@ -206,6 +207,19 @@ func TestParamsValidate(t *testing.T) {
 	require.NoError(
 		t, Params{KEM: kem.MLKEM768, RoutingInfoSize: 41}.Validate(),
 	)
+
+	// A routing info size this large makes the packet size sum wrap
+	// negative in int arithmetic, so the comparison with MaxPacketSize
+	// cannot be the only bound on it.
+	for _, size := range []int{
+		MaxPacketSize + 1, math.MaxInt64 - 40, math.MaxInt64,
+	} {
+		require.ErrorIs(
+			t, Params{
+				KEM: kem.MLKEM768, RoutingInfoSize: size,
+			}.Validate(), ErrParams,
+		)
+	}
 }
 
 // TestTamperingIsDetected flips single bits across a packet, both as the
