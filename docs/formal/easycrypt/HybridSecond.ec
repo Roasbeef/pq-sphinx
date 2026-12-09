@@ -11,7 +11,13 @@
    The hybrid is not symmetric in its halves: the first half's secret keys
    the PRF with index 1 and is XORed on the left. So this is a second proof
    rather than an instance of the first; it is written out in full so that
-   each statement is about the hybrid exactly as defined in Combiner.ec. *)
+   each statement is about the hybrid exactly as defined in Combiner.ec.
+
+   The file states the target lemma twice. hybrid_cca_second assumes the second KEM
+   is perfectly correct and then every step is an equality of games.
+   hybrid_cca_second_delta drops that hypothesis and pays twice the second KEM's
+   decapsulation failure probability, through an up-to-bad step that needs
+   the adversary to terminate. *)
 
 require import AllCore Distr DBool FMap.
 require import Combiner.
