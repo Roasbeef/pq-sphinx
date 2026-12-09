@@ -1,18 +1,10 @@
 # Which declarations of the root package Goose translates with bodies. Every
 # other declaration is axiomatized (a name with no body), so a proof cannot
 # depend on it. The package's error variables are translated so that its
-# initializer, which runs all of them, can be proved. keystream, deriveKey,
-# newStream and packetHMAC stay axiomatized: the proofs take them as
-# contracts. Process and the types it touches are translated so that its
-# triple can be stated.
+# initializer, which runs all of them, can be proved. keystream and deriveKey
+# stay axiomatized: generateFiller's proof takes them as contracts.
 translate = ["!*", "bigSizeLen", "appendBigSize", "readBigSize", "errBigSize",
   "frameSize", "HMACSize", "xorBytes", "generateFiller", "labelRho",
   "ErrRoute", "ErrPacketSize", "ErrVersion", "ErrHMAC", "ErrFrame", "ErrReplay",
-  "ErrParams", "ErrFailureSize", "ErrFailureOrigin", "Process", "labelReplay",
-  "Params", "Packet", "Processed", "ReplayTag"]
-# Perennial translates encoding/binary, errors and fmt. crypto/hmac,
-# golang.org/x/crypto/chacha20 and the kem package are translated by gen.sh
-# with nothing but their names and types (see the .toml files next to their
-# snapshots), so the calls Process makes into them are names with no body.
-imports = ["!*", "encoding/binary", "errors", "fmt", "crypto/hmac",
-  "golang.org/x/crypto/chacha20", "github.com/roasbeef/pq-sphinx/kem"]
+  "ErrParams", "ErrFailureSize", "ErrFailureOrigin"]
+imports = ["!*", "encoding/binary", "errors"]

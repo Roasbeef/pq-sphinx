@@ -2,8 +2,6 @@ import PqGoose.Code.github_com.roasbeef.pq_sphinx
 import Perennial.Proof.encoding.binary.Link
 import Perennial.Proof.errors.Link
 import Perennial.Proof.errors.NewVar
-import Perennial.Proof.fmt.Link
-import PqGoose.Stubs
 
 /-!
 # The package's initialized state
@@ -15,11 +13,6 @@ what that predicate holds (`isInit`) and proves that the translated
 initializer establishes it (`initialize'.wp_proof`). That is how Perennial's
 own packages do it (`Perennial/Proof/encoding/binary/initialize.lean`), and
 this file follows them.
-
-The package imports `crypto/hmac`, `golang.org/x/crypto/chacha20` and the
-`kem` package, which are translated as names only (see `PqGoose.Stubs`). The
-initializers of `chacha20` and `kem` cannot be proved from what is translated,
-so `initialize'.wp_proof` and `wp_initialize'` take them as hypotheses.
 
 The ten error variables are made by `errors.New` and never written again, so
 `isInit` keeps `errors.newVar` of each: the global holds a fixed
@@ -86,13 +79,8 @@ abbrev initialize'.spec : Prop :=
         isPkgInit (PROP := IProp GF) pkg_id.github_com.roasbeef.pq_sphinx }}
 
 theorem initialize'.wp_proof
-    (wp_hmac_initialize : crypto.hmac.initialize'.spec (GF := GF) (hG := hG))
     (wp_binary_initialize : encoding.binary.initialize'.spec (GF := GF) (hG := hG))
-    (wp_errors_initialize : errors.initialize'.spec (GF := GF) (hG := hG))
-    (wp_chacha20_initialize : golang_org.x.crypto.chacha20.initialize'.spec (GF := GF) (hG := hG))
-    (wp_fmt_initialize : fmt.initialize'.spec (GF := GF) (hG := hG))
-    (wp_kem_initialize :
-      github_com.roasbeef.pq_sphinx.kem.initialize'.spec (GF := GF) (hG := hG)) :
+    (wp_errors_initialize : errors.initialize'.spec (GF := GF) (hG := hG)) :
     initialize'.spec (GF := GF) (hG := hG) := fun get_is_pkg_init Hinit => by
   wp_start as Hown
   iapply wp_package_init (heq := Hinit.1) $$ [Hown] HΦ
@@ -109,12 +97,8 @@ theorem initialize'.wp_proof
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrFailureOrigin go.error as H3
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrFailureSize go.error as H2
   wp_apply wp_GlobalAlloc (V := GoInterface) errBigSize go.error as H1
-  wp_apply wp_kem_initialize _ Hinit.2.2.2.2.2.2.1 $$ Hown as ⟨Hown, #Hkem⟩
-  wp_apply wp_fmt_initialize _ Hinit.2.2.2.2.2.1 $$ Hown as ⟨Hown, #Hfmt⟩
-  wp_apply wp_chacha20_initialize _ Hinit.2.2.2.2.1 $$ Hown as ⟨Hown, #Hcha⟩
-  wp_apply wp_errors_initialize _ Hinit.2.2.2.1 $$ Hown as ⟨Hown, #Herr⟩
-  wp_apply wp_binary_initialize _ Hinit.2.2.1 $$ Hown as ⟨Hown, #Hbin⟩
-  wp_apply wp_hmac_initialize _ Hinit.2.1 $$ Hown as ⟨Hown, #Hhmac⟩
+  wp_apply wp_errors_initialize _ Hinit.2.2.1 $$ Hown as ⟨Hown, #Herr⟩
+  wp_apply wp_binary_initialize _ Hinit.2.1 $$ Hown as ⟨Hown, #Hbin⟩
   iapply wp_fupd
   wp_apply errors.wp_New_errorString as %x1 #E1
   wp_apply errors.wp_New_errorString as %x2 #E2
@@ -163,16 +147,10 @@ theorem initialize'.wp_proof
   · iunfold errors.newVar; iexists _; iframe H9 E9
   · iunfold errors.newVar; iexists _; iframe H10 E10
 
-/-- The initializer's spec, from Perennial's proofs of `encoding/binary`,
-`errors` and `fmt` initialization and `crypto/hmac`'s (empty) one, given the
-initializers of `chacha20` and `kem`, whose bodies are not translated. -/
-theorem wp_initialize' [HasExt reflectExt]
-    (wp_chacha20_initialize : golang_org.x.crypto.chacha20.initialize'.spec (GF := GF) (hG := hG))
-    (wp_kem_initialize :
-      github_com.roasbeef.pq_sphinx.kem.initialize'.spec (GF := GF) (hG := hG)) :
-    initialize'.spec (GF := GF) (hG := hG) :=
-  initialize'.wp_proof crypto.hmac.wp_initialize' encoding.binary.wp_initialize'
-    errors.wp_initialize' wp_chacha20_initialize fmt.wp_initialize' wp_kem_initialize
+/-- The initializer's spec, from Perennial's proofs of `encoding/binary` and
+`errors` initialization. -/
+theorem wp_initialize' [HasExt reflectExt] : initialize'.spec (GF := GF) (hG := hG) :=
+  initialize'.wp_proof encoding.binary.wp_initialize' errors.wp_initialize'
 
 end wps
 
