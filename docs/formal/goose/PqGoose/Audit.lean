@@ -1,4 +1,4 @@
-import PqGoose.ReadBigSize
+import PqGoose.AppendBigSize
 
 /-!
 # Axiom audit
@@ -26,3 +26,24 @@ info: 'Perennial.encoding.binary.wp_BigEndian_Uint16' depends on axioms: [propex
 info: 'Perennial.github_com.roasbeef.pq_sphinx.wp_initialize'' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms Perennial.github_com.roasbeef.pq_sphinx.wp_initialize'
+
+/-- info: 'Perennial.wpAppendBigSize' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Perennial.wpAppendBigSize
+
+/-- info: 'Perennial.wpBigSizeRoundTrip' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Perennial.wpBigSizeRoundTrip
+
+/--
+info: 'Perennial.encoding.binary.wp_BigEndian_AppendUint16' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Perennial.encoding.binary.wp_BigEndian_AppendUint16
+
+/--
+info: 'Perennial.encoding.binary.wp_BigEndian_AppendUint32' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Perennial.encoding.binary.wp_BigEndian_AppendUint32
+
+/--
+info: 'Perennial.encoding.binary.wp_BigEndian_AppendUint64' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Perennial.encoding.binary.wp_BigEndian_AppendUint64

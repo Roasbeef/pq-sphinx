@@ -15,6 +15,7 @@ variable `BigEndian`.
 -/
 
 set_option linter.unusedSectionVars false
+set_option linter.unnecessarySeqFocus false
 
 noncomputable section
 
@@ -60,6 +61,44 @@ theorem leToU32_reverse (bs : List w8) :
 theorem leToU64_reverse (bs : List w8) :
     leToU64 bs.reverse = BitVec.ofNat 64 (PqSphinx.beNat (bs.map UInt8.ofBitVec)) := by
   simp only [leToU64, leToU64Def, combine_reverse]
+
+theorem appendBytes16 (v : w16) :
+    ([W8 (uint.Z (v >>> W64 8)), Perennial.zero_val w8]).set (sint.nat (W64 (0 + 1))) (W8 (uint.Z v)) = (PqSphinx.beBytes 2 v.toNat).map UInt8.toBitVec := by
+  have hv := v.isLt
+  have h1 : sint.nat (W64 (0 + 1)) = 1 := by decide
+  rw [h1]
+  simp only [List.set_cons_succ, List.set_cons_zero, PqSphinx.beBytes, List.nil_append,
+    List.cons_append, List.map_cons, List.map_nil, List.cons.injEq, and_true]
+  refine ⟨?_, ?_⟩ <;> apply BitVec.eq_of_toNat_eq <;>
+    simp [W8, uint.Z, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow] <;> omega
+
+theorem appendBytes32 (v : w32) :
+    ((([W8 (uint.Z (v >>> W64 24)), Perennial.zero_val w8, Perennial.zero_val w8, Perennial.zero_val w8]).set (sint.nat (W64 (0 + 1))) (W8 (uint.Z (v >>> W64 16)))).set (sint.nat (W64 (0 + 1 + 1))) (W8 (uint.Z (v >>> W64 8)))).set (sint.nat (W64 (0 + 1 + 1 + 1))) (W8 (uint.Z v)) = (PqSphinx.beBytes 4 v.toNat).map UInt8.toBitVec := by
+  have hv := v.isLt
+  have h1 : sint.nat (W64 (0 + 1)) = 1 := by decide
+  have h2 : sint.nat (W64 (0 + 1 + 1)) = 2 := by decide
+  have h3 : sint.nat (W64 (0 + 1 + 1 + 1)) = 3 := by decide
+  rw [h1, h2, h3]
+  simp only [List.set_cons_succ, List.set_cons_zero, PqSphinx.beBytes, List.nil_append,
+    List.cons_append, List.map_cons, List.map_nil, List.cons.injEq, and_true]
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> apply BitVec.eq_of_toNat_eq <;>
+    simp [W8, uint.Z, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow] <;> omega
+
+theorem appendBytes64 (v : w64) :
+    ((((((([W8 (uint.Z (v >>> W64 56)), Perennial.zero_val w8, Perennial.zero_val w8, Perennial.zero_val w8, Perennial.zero_val w8, Perennial.zero_val w8, Perennial.zero_val w8, Perennial.zero_val w8]).set (sint.nat (W64 (0 + 1))) (W8 (uint.Z (v >>> W64 48)))).set (sint.nat (W64 (0 + 1 + 1))) (W8 (uint.Z (v >>> W64 40)))).set (sint.nat (W64 (0 + 1 + 1 + 1))) (W8 (uint.Z (v >>> W64 32)))).set (sint.nat (W64 (0 + 1 + 1 + 1 + 1))) (W8 (uint.Z (v >>> W64 24)))).set (sint.nat (W64 (0 + 1 + 1 + 1 + 1 + 1))) (W8 (uint.Z (v >>> W64 16)))).set (sint.nat (W64 (0 + 1 + 1 + 1 + 1 + 1 + 1))) (W8 (uint.Z (v >>> W64 8)))).set (sint.nat (W64 (0 + 1 + 1 + 1 + 1 + 1 + 1 + 1))) (W8 (uint.Z v)) = (PqSphinx.beBytes 8 v.toNat).map UInt8.toBitVec := by
+  have hv := v.isLt
+  have h1 : sint.nat (W64 (0 + 1)) = 1 := by decide
+  have h2 : sint.nat (W64 (0 + 1 + 1)) = 2 := by decide
+  have h3 : sint.nat (W64 (0 + 1 + 1 + 1)) = 3 := by decide
+  have h4 : sint.nat (W64 (0 + 1 + 1 + 1 + 1)) = 4 := by decide
+  have h5 : sint.nat (W64 (0 + 1 + 1 + 1 + 1 + 1)) = 5 := by decide
+  have h6 : sint.nat (W64 (0 + 1 + 1 + 1 + 1 + 1 + 1)) = 6 := by decide
+  have h7 : sint.nat (W64 (0 + 1 + 1 + 1 + 1 + 1 + 1 + 1)) = 7 := by decide
+  rw [h1, h2, h3, h4, h5, h6, h7]
+  simp only [List.set_cons_succ, List.set_cons_zero, PqSphinx.beBytes, List.nil_append,
+    List.cons_append, List.map_cons, List.map_nil, List.cons.injEq, and_true]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> apply BitVec.eq_of_toNat_eq <;>
+    simp [W8, uint.Z, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow] <;> omega
 
 section wps
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -135,6 +174,129 @@ theorem wp_BigEndian_Uint64_beNat (b : GoSlice) (bs rem : List w8) (dq : DFrac)
     {{ RET #(BitVec.ofNat 64 (PqSphinx.beNat (bs.map UInt8.ofBitVec))); b ↦*{dq} (bs ++ rem) }} := by
   rw [← leToU64_reverse]
   exact wp_BigEndian_Uint64 b bs dq rem Hlen
+
+/-- `bigEndian.AppendUint16`, the value method, from its translated body. -/
+theorem bigEndian.wp_AppendUint16 (be : bigEndian) (b : GoSlice) (vs : List w8) (v : w16) :
+    {{ (b ↦* vs ∗ ownSliceCap w8 b (DFrac.own 1) : IProp GF) }}
+      (App (App (Val (be @!! bigEndian.ty @!! go!"AppendUint16")) (Val #b)) (Val #v))
+    {{ (s' : GoSlice), RET #s';
+        s' ↦* (vs ++ (PqSphinx.beBytes 2 v.toNat).map UInt8.toBitVec) ∗
+        ownSliceCap w8 s' (DFrac.own 1) }} := by
+  wp_start as ⟨Hb, Hcap⟩
+  wp_auto
+  wp_apply wp_slice_literal
+  isplitr
+  · ipureintro; rfl
+  iintro %sl ⟨Hsl, -⟩
+  wp_auto
+  wp_apply wp_slice_append (V := w8) (t := go.byte) b vs _ _ _ $$ [$Hb $Hcap $Hsl]
+    as %s' ⟨Hs', Hcap', -⟩
+  iapply HΦ
+  iframe Hcap'
+  rw [appendBytes16]
+  iexact Hs'
+
+/-- `bigEndian.AppendUint32`, the value method, from its translated body. -/
+theorem bigEndian.wp_AppendUint32 (be : bigEndian) (b : GoSlice) (vs : List w8) (v : w32) :
+    {{ (b ↦* vs ∗ ownSliceCap w8 b (DFrac.own 1) : IProp GF) }}
+      (App (App (Val (be @!! bigEndian.ty @!! go!"AppendUint32")) (Val #b)) (Val #v))
+    {{ (s' : GoSlice), RET #s';
+        s' ↦* (vs ++ (PqSphinx.beBytes 4 v.toNat).map UInt8.toBitVec) ∗
+        ownSliceCap w8 s' (DFrac.own 1) }} := by
+  wp_start as ⟨Hb, Hcap⟩
+  wp_auto
+  wp_apply wp_slice_literal
+  isplitr
+  · ipureintro; rfl
+  iintro %sl ⟨Hsl, -⟩
+  wp_auto
+  wp_apply wp_slice_append (V := w8) (t := go.byte) b vs _ _ _ $$ [$Hb $Hcap $Hsl]
+    as %s' ⟨Hs', Hcap', -⟩
+  iapply HΦ
+  iframe Hcap'
+  rw [appendBytes32]
+  iexact Hs'
+
+/-- `bigEndian.AppendUint64`, the value method, from its translated body. -/
+theorem bigEndian.wp_AppendUint64 (be : bigEndian) (b : GoSlice) (vs : List w8) (v : w64) :
+    {{ (b ↦* vs ∗ ownSliceCap w8 b (DFrac.own 1) : IProp GF) }}
+      (App (App (Val (be @!! bigEndian.ty @!! go!"AppendUint64")) (Val #b)) (Val #v))
+    {{ (s' : GoSlice), RET #s';
+        s' ↦* (vs ++ (PqSphinx.beBytes 8 v.toNat).map UInt8.toBitVec) ∗
+        ownSliceCap w8 s' (DFrac.own 1) }} := by
+  wp_start as ⟨Hb, Hcap⟩
+  wp_auto
+  wp_apply wp_slice_literal
+  isplitr
+  · ipureintro; rfl
+  iintro %sl ⟨Hsl, -⟩
+  wp_auto
+  wp_apply wp_slice_append (V := w8) (t := go.byte) b vs _ _ _ $$ [$Hb $Hcap $Hsl]
+    as %s' ⟨Hs', Hcap', -⟩
+  iapply HΦ
+  iframe Hcap'
+  rw [appendBytes64]
+  iexact Hs'
+
+/-- `(*bigEndian).AppendUint16` on the package variable `BigEndian`. -/
+theorem wp_BigEndian_AppendUint16 (b : GoSlice) (vs : List w8) (v : w16) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.binary ∗ b ↦* vs ∗
+        ownSliceCap w8 b (DFrac.own 1) }}
+      (App (App (Val ((globalAddr BigEndian) @!! go.GoType.PointerType bigEndian.ty @!!
+        go!"AppendUint16")) (Val #b)) (Val #v))
+    {{ (s' : GoSlice), RET #s';
+        s' ↦* (vs ++ (PqSphinx.beBytes 2 v.toNat).map UInt8.toBitVec) ∗
+        ownSliceCap w8 s' (DFrac.own 1) }} := by
+  wp_start as ⟨Hb, Hcap⟩
+  ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hinit := isInit_access $$ Hpkg
+  icases Hinit with ⟨-, #Hbe, -⟩
+  ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hbe
+  wp_apply (wp_load_struct_nofields (V := bigEndian) _ Hnn) as -
+  wp_apply bigEndian.wp_AppendUint16 _ b vs v $$ [$Hb $Hcap] as %s' ⟨Hs', Hcap'⟩
+  iapply HΦ
+  iframe
+
+/-- `(*bigEndian).AppendUint32` on the package variable `BigEndian`. -/
+theorem wp_BigEndian_AppendUint32 (b : GoSlice) (vs : List w8) (v : w32) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.binary ∗ b ↦* vs ∗
+        ownSliceCap w8 b (DFrac.own 1) }}
+      (App (App (Val ((globalAddr BigEndian) @!! go.GoType.PointerType bigEndian.ty @!!
+        go!"AppendUint32")) (Val #b)) (Val #v))
+    {{ (s' : GoSlice), RET #s';
+        s' ↦* (vs ++ (PqSphinx.beBytes 4 v.toNat).map UInt8.toBitVec) ∗
+        ownSliceCap w8 s' (DFrac.own 1) }} := by
+  wp_start as ⟨Hb, Hcap⟩
+  ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hinit := isInit_access $$ Hpkg
+  icases Hinit with ⟨-, #Hbe, -⟩
+  ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hbe
+  wp_apply (wp_load_struct_nofields (V := bigEndian) _ Hnn) as -
+  wp_apply bigEndian.wp_AppendUint32 _ b vs v $$ [$Hb $Hcap] as %s' ⟨Hs', Hcap'⟩
+  iapply HΦ
+  iframe
+
+/-- `(*bigEndian).AppendUint64` on the package variable `BigEndian`. -/
+theorem wp_BigEndian_AppendUint64 (b : GoSlice) (vs : List w8) (v : w64) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.encoding.binary ∗ b ↦* vs ∗
+        ownSliceCap w8 b (DFrac.own 1) }}
+      (App (App (Val ((globalAddr BigEndian) @!! go.GoType.PointerType bigEndian.ty @!!
+        go!"AppendUint64")) (Val #b)) (Val #v))
+    {{ (s' : GoSlice), RET #s';
+        s' ↦* (vs ++ (PqSphinx.beBytes 8 v.toNat).map UInt8.toBitVec) ∗
+        ownSliceCap w8 s' (DFrac.own 1) }} := by
+  wp_start as ⟨Hb, Hcap⟩
+  ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.encoding.binary $$ []
+  · iPkgInit
+  ihave #Hinit := isInit_access $$ Hpkg
+  icases Hinit with ⟨-, #Hbe, -⟩
+  ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hbe
+  wp_apply (wp_load_struct_nofields (V := bigEndian) _ Hnn) as -
+  wp_apply bigEndian.wp_AppendUint64 _ b vs v $$ [$Hb $Hcap] as %s' ⟨Hs', Hcap'⟩
+  iapply HΦ
+  iframe
 
 end wps
 

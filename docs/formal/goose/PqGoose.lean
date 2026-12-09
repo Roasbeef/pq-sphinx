@@ -3,4 +3,5 @@ import PqGoose.Init
 import PqGoose.BigEndian
 import PqGoose.BigSizeLen
 import PqGoose.ReadBigSize
+import PqGoose.AppendBigSize
 import PqGoose.Audit

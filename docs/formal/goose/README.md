@@ -34,7 +34,7 @@ written against it.
 |---|---|---|---|---|
 | `bigSizeLen` | Yes | Yes | Yes, `wpBigSizeLen`, no hypotheses | Nothing. |
 | `readBigSize` | Yes | Yes | Yes, `wpReadBigSize`, no hypotheses beyond the package's `isPkgInit` | Nothing. |
-| `appendBigSize` | Yes | Yes | Not attempted | Specifications of `binary.BigEndian.AppendUint16/32/64` and of slice `append`; Perennial translates the bodies but has no specifications for them. |
+| `appendBigSize` | Yes | Yes | Yes, `wpAppendBigSize`, no hypotheses beyond the package's `isPkgInit` | Nothing. |
 | `frameSize` | Yes | Yes | Not attempted | Nothing known; it calls `bigSizeLen`. |
 | `generateFiller` | Yes | Yes, with `deriveKey`, `keystream` and `labelRho` as names with no body | Not attempted | Contracts for `deriveKey` and `keystream` stated against the model's keystream, and a loop invariant over `filler`. |
 | `Process` | Yes, with the whole package | No: its imports are not all in Perennial | Not attempted | `crypto/hmac` and `golang.org/x/crypto/chacha20` are not in Perennial's translated library; a contract for the `kem.Scheme` interface; a stateful contract for the ChaCha20 cipher. |
@@ -105,9 +105,22 @@ Perennial's own initializer proofs do. The trusted base is that of any
 Perennial proof: Goose's translation, Perennial's semantics of Go, and the Go
 compiler and runtime. The triples are partial correctness.
 
-Composed with the model's `bigSize_lawful`, `wpReadBigSize` says the Go
-decoder reads back what the model's encoder writes. The Go encoder,
-`appendBigSize`, is the next step on the codec.
+[PqGoose/AppendBigSize.lean](PqGoose/AppendBigSize.lean) proves
+`wpAppendBigSize`: for every slice `b` holding `vs` with its capacity owned and
+every `uint64` value `v`, `appendBigSize(b, v)` returns a slice holding `vs`
+followed by the model's `bigSizeEnc v`. Perennial has no specifications of
+`binary.BigEndian.AppendUint16/32/64`, so
+[PqGoose/BigEndian.lean](PqGoose/BigEndian.lean) proves them from their
+translated bodies, with results stated as the model's `beBytes`, using
+Perennial's `wp_slice_literal` and `wp_slice_append`.
+
+The Go round trip follows as a corollary. `readBigSizeRet_enc` applies the
+model's `bigSize_lawful` to the result `wpReadBigSize` predicts for a slice
+that starts with `bigSizeEnc v`, and `wpBigSizeRoundTrip` states the triple
+for the Go expression `readBigSize(appendBigSize(b, v))` on an empty `b`: it
+returns `v`, `bigSizeLen v` and a nil error, for every `uint64`. The
+expression is built in the proof file from the two translated functions; the
+code has no such call.
 
 ## How the cryptographic calls would be handled
 
