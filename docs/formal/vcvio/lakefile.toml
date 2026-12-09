@@ -1,0 +1,13 @@
+name = "pqsphinxhybrid"
+defaultTargets = ["PqSphinxHybrid"]
+
+# The security of the hybrid KEM's combiner, as a game-based proof.
+[[lean_lib]]
+name = "PqSphinxHybrid"
+
+# VCV-io supplies the oracle computations, the KEM and PRF games and the
+# probability lemmas. It is pinned to one commit, and it brings in Mathlib.
+[[require]]
+name = "VCVio"
+git = "https://github.com/Verified-zkEVM/VCV-io.git"
+rev = "3bfc878317f0c86d485914776f66ea20d9904870"

@@ -20,7 +20,7 @@ while IFS= read -r file; do
 			status=1
 		fi
 	done < <(grep -o '\]([^)]*)' "$file" | sed 's/^](//; s/)$//')
-done < <(find . -name '*.md' -not -path './.git/*' -not -path './docs/raw/*')
+done < <(find . -name '*.md' -not -path './.git/*' -not -path './docs/raw/*' -not -path '*/.lake/*')
 
 if [ -f docs/index.md ]; then
 	while IFS= read -r page; do

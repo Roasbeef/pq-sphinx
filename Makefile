@@ -1,6 +1,6 @@
 # Gates for this repository. docs/execution.md says when to run which.
 
-.PHONY: check fmt-check vet test race fuzz bench sizes vectors doc-check lean lean-vectors proverif proverif-step3 tamarin
+.PHONY: check fmt-check vet test race fuzz bench sizes vectors doc-check lean lean-vectors vcvio proverif proverif-step3 tamarin
 
 # The full gate. Run before calling any change done.
 check: fmt-check vet race doc-check
@@ -53,6 +53,13 @@ lean:
 # Rewrite the Lean model's vector data from testdata/vectors.json.
 lean-vectors:
 	go run ./docs/formal/lean/gen > docs/formal/lean/PqSphinxVectors/Data.lean
+
+# Build the game-based proof of the hybrid combiner and print the axioms its
+# headline theorems rest on. A separate lake project that depends on VCV-io
+# and Mathlib; the first build fetches several gigabytes. Needs elan; not part
+# of check or of lean. docs/formal/vcvio/README.md says what it proves.
+vcvio:
+	cd docs/formal/vcvio && lake exe cache get && lake build && lake env lean Axioms.lean
 
 # Run every variant of the ProVerif model and compare the results with the
 # expected files. Needs ProVerif; not part of check. Takes about two minutes.
