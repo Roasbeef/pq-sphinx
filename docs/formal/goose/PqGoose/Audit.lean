@@ -1,4 +1,5 @@
 import PqGoose.AppendBigSize
+import PqGoose.GenerateFiller
 
 /-!
 # Axiom audit
@@ -47,3 +48,17 @@ info: 'Perennial.encoding.binary.wp_BigEndian_AppendUint32' depends on axioms: [
 info: 'Perennial.encoding.binary.wp_BigEndian_AppendUint64' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms Perennial.encoding.binary.wp_BigEndian_AppendUint64
+
+/-- info: 'Perennial.wpFrameSize' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Perennial.wpFrameSize
+
+/-- info: 'Perennial.wpXorBytes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Perennial.wpXorBytes
+
+/-- info: 'Perennial.wpGenerateFiller' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Perennial.wpGenerateFiller
+
+/--
+info: 'Perennial.wpGenerateFiller_model' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms Perennial.wpGenerateFiller_model

@@ -4,4 +4,7 @@ import PqGoose.BigEndian
 import PqGoose.BigSizeLen
 import PqGoose.ReadBigSize
 import PqGoose.AppendBigSize
+import PqGoose.FrameSize
+import PqGoose.XorBytes
+import PqGoose.GenerateFiller
 import PqGoose.Audit

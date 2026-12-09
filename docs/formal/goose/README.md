@@ -35,8 +35,9 @@ written against it.
 | `bigSizeLen` | Yes | Yes | Yes, `wpBigSizeLen`, no hypotheses | Nothing. |
 | `readBigSize` | Yes | Yes | Yes, `wpReadBigSize`, no hypotheses beyond the package's `isPkgInit` | Nothing. |
 | `appendBigSize` | Yes | Yes | Yes, `wpAppendBigSize`, no hypotheses beyond the package's `isPkgInit` | Nothing. |
-| `frameSize` | Yes | Yes | Not attempted | Nothing known; it calls `bigSizeLen`. |
-| `generateFiller` | Yes | Yes, with `deriveKey`, `keystream` and `labelRho` as names with no body | Not attempted | Contracts for `deriveKey` and `keystream` stated against the model's keystream, and a loop invariant over `filler`. |
+| `frameSize` | Yes | Yes | Yes, `wpFrameSize`, against the model's `frameLen` | Nothing. |
+| `xorBytes` | Yes | Yes | Yes, `wpXorBytes` | Nothing. |
+| `generateFiller` | Yes | Yes, with `deriveKey` and `keystream` as names with no body | Yes, `wpGenerateFiller` and `wpGenerateFiller_model`, against the model's `filler` | The two contracts `DeriveKeyContract` and `KeystreamContract`, as hypotheses. |
 | `Process` | Yes, with the whole package | No: its imports are not all in Perennial | Not attempted | `crypto/hmac` and `golang.org/x/crypto/chacha20` are not in Perennial's translated library; a contract for the `kem.Scheme` interface; a stateful contract for the ChaCha20 cipher. |
 
 No Go feature in the root package blocked Goose: slices of arrays
@@ -121,6 +122,40 @@ for the Go expression `readBigSize(appendBigSize(b, v))` on an empty `b`: it
 returns `v`, `bigSizeLen v` and a nil error, for every `uint64`. The
 expression is built in the proof file from the two translated functions; the
 code has no such call.
+
+### `frameSize`, `xorBytes` and `generateFiller`
+
+[PqGoose/FrameSize.lean](PqGoose/FrameSize.lean) proves `wpFrameSize`:
+`frameSize(p, c, final)` returns the model's `frameLen g h final` for a hop
+whose payload is `p` bytes, in any geometry whose codec is BigSize, whose
+HMAC is 32 bytes and whose ciphertexts are `c` bytes. The result is a Go
+`int`, so it is `frameLen` modulo `2 ^ 64`.
+
+[PqGoose/XorBytes.lean](PqGoose/XorBytes.lean) proves `wpXorBytes`:
+`xorBytes(dst, src)` with `src` no longer than `dst` XORs `src` into the
+front of `dst` and leaves `src` unchanged. The loop invariant is that the
+first `i` bytes are done.
+
+[PqGoose/GenerateFiller.lean](PqGoose/GenerateFiller.lean) proves
+`wpGenerateFiller`. `deriveKey` (HMAC-SHA256) and `keystream` (ChaCha20) are
+not translated, so the theorem takes two contracts as hypotheses, in the
+style of btclean's `Crypto/Contracts.lean`: `DeriveKeyContract K` says a call
+`deriveKey(label, &ss)` returns `K label ss` and leaves the secret unchanged,
+and `KeystreamContract KS` says `keystream(key, n)` returns a fresh slice
+holding the first `n` bytes of `KS key`. `K` and `KS` are arbitrary
+functions, so nothing is assumed about the strength of either primitive, and
+neither contract is an axiom: a caller that wants the theorem must supply
+proofs of both. Under them, and given that the frame sizes of every hop but
+the last fit in the routing info (`NewPacket`'s route check) and that the
+sizes are below `2 ^ 62` so no Go `int` overflows, `generateFiller(R,
+frameSizes, secrets)` returns `fillerGo R steps`, where `steps` pairs each
+hop but the last with its keystream and frame size. `fillerGo` is the
+model's `filler` written over those pairs, and `filler_eq_fillerGo` proves
+the two agree; `wpGenerateFiller_model` states the triple with the model's
+`filler g hs` directly, for hops `hs` whose keystreams and frame lengths are
+the ones the Go arguments give. The loop invariant is that after `k`
+iterations the Go `filler` holds `fillerGo R` of the first `k` steps; one
+iteration is the list lemma `xorInto_step`.
 
 ## How the cryptographic calls would be handled
 
