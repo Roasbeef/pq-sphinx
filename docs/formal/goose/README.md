@@ -13,12 +13,13 @@ The route works on this code, on the toolchain the Lean model already pins.
 Goose translated the whole root package with no errors and no source
 changes, `Process` and `generateFiller` included. A restricted translation
 compiles in Lean 4 against Perennial, and the BigSize codec, `frameSize`,
-`xorBytes` and `generateFiller` are proved against the model's own
+`xorBytes`, `generateFiller` and `Process` are proved against the model's own
 definitions. The codec proofs have no hypotheses beyond the package's
 initialized state, which is itself proved from the translated initializer.
 `generateFiller` is proved under two named contracts for the HMAC key
-derivation and the ChaCha20 keystream. `Process` is not proved; the section
-on it below says what stopped it.
+derivation and the ChaCha20 keystream. `Process` is proved against the
+model's `peel` on every path, under the named contracts and hypotheses the
+section on it below lists. The `NewPacket` triple is stated and not proved.
 
 ### Every Go function
 
@@ -34,13 +35,14 @@ depends on no axiom beyond Lean's three.
 | `frameSize` | Yes | Yes, against `frameLen` | Yes, `wpFrameSize` | None beyond `isPkgInit`. |
 | `xorBytes` | Yes | Yes | Yes, `wpXorBytes` | None beyond `isPkgInit`. |
 | `generateFiller` | Yes | Yes, against `filler` | Yes, `wpGenerateFiller`, `wpGenerateFiller_model` | `DeriveKeyContract`, `KeystreamContract`. |
-| package initializer | Yes, the ten error variables | Yes | Yes, `wp_initialize'` | Perennial's `HasExt reflectExt`, as its own initializer proofs take. |
-| `deriveKey`, `keystream` | No, contracts instead | As contracts | No | Taken as hypotheses by `generateFiller`. |
-| `Process` | No in the snapshot (it was translated and built in commit 03369d4, then reverted) | No | No | See "Process" below. |
-| `newStream`, `packetHMAC` | No | No | No | Needed by `Process`. |
-| `NewPacket`, `DecodePacket`, `Packet.Encode` | No | No | No | Not attempted. |
+| package initializer | Yes, the ten error variables | Yes | Yes, `wp_initialize'` | Perennial's `HasExt reflectExt`, as its own initializer proofs take. The `kem` initializer it now runs skips 18 variables; see "Process". |
+| `deriveKey`, `keystream` | No, contracts instead | As contracts | No | Taken as hypotheses by `generateFiller`; `deriveKey` also by `Process`. |
+| `Process` | Yes | Yes, against `peel` | Yes, `wpProcess` (and `wpProcess_bytes` against `processGo`) | Six contracts, array comparability, and two hypotheses on the parameters; see "Process". |
+| `newStream`, `Cipher.XORKeyStream`, `packetHMAC`, `hmac.Equal`, `Params.Validate`, `kem.Scheme` methods | No, contracts instead | As contracts | No | Taken as hypotheses by `Process`. |
+| `NewPacket` | No | Yes, `NewPacketSpec`, a `Prop` | No | Not proved and not assumed anywhere. |
+| `DecodePacket`, `Packet.Encode` | No | No | No | Not attempted. |
 | `EncryptError`, `encryptError`, `WrapError`, `DecryptError` | No | No | No | Not attempted. |
-| `RoutingInfoSize`, `PacketSize`, `MaxHops`, `NewParams`, `Params.PacketSize`, `Params.Validate` | No | No | No | Not attempted. |
+| `RoutingInfoSize`, `PacketSize`, `MaxHops`, `NewParams`, `Params.PacketSize` | No | No | No | Not attempted. |
 | `NewMemoryReplayLog`, `MemoryReplayLog.Record`, `NewRouter`, `Router.Process` | No | No | No | Not attempted. |
 
 `#print axioms` for every proved theorem, as `Audit.lean` checks it with
@@ -61,6 +63,11 @@ depends on no axiom beyond Lean's three.
 'Perennial.wpXorBytes' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Perennial.wpGenerateFiller' depends on axioms: [propext, Classical.choice, Quot.sound]
 'Perennial.wpGenerateFiller_model' depends on axioms: [propext, Classical.choice, Quot.sound]
+'PqSphinx.peelGo_eq_peel' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Perennial.processGo_eq_model' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Perennial.wpProcess_bytes' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Perennial.wpProcess' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Perennial.github_com.roasbeef.pq_sphinx.kem.wp_initialize'' depends on axioms: [propext, Classical.choice, Quot.sound]
 ```
 
 Every theorem also carries the hypotheses every Perennial proof of a package
@@ -73,8 +80,9 @@ function name unfolds to its translated body.
 Goose was run on the package three ways: on the whole package with no
 configuration, on the `kem` package and on the third-party packages they
 import, and with the configuration in [pq_sphinx.toml](PqGoose/Code/github_com/roasbeef/pq_sphinx.toml), which
-gives bodies only to the BigSize codec, `frameSize`, `xorBytes` and
-`generateFiller` and leaves every other declaration a name with no body. The
+gives bodies only to the BigSize codec, `frameSize`, `xorBytes`,
+`generateFiller` and `Process`, translates every type definition, and leaves
+every other function a name with no body. The
 restricted translation was then built in Lean, and the proofs were written
 against it.
 
@@ -207,12 +215,13 @@ a function from position to byte, and its MAC is a parameter.
 
 | Function | Contract |
 |---|---|
-| `deriveKey(label, ss)` | Stated as `DeriveKeyContract K` in [PqGoose/GenerateFiller.lean](PqGoose/GenerateFiller.lean): returns `K label ss` for an arbitrary `K`, and leaves the secret unchanged. |
-| `keystream(key, n)` | Stated as `KeystreamContract KS`: for `n ≥ 0`, returns a fresh slice holding the first `n` bytes of `KS key`, for an arbitrary `KS` into the model's `Keystream`. |
-| `packetHMAC(ss, version, ct, ri, ad)` | Returns the model's `mac` applied to those inputs. |
-| `Cipher.XORKeyStream` (in `Process`) | A representation predicate for a cipher at a stream offset: each call XORs the next bytes of the key's keystream and advances the offset. `Process` calls it twice on one cipher, so a stateless contract is not enough. |
-| `kem.Scheme.Decapsulate` (in `Process`) | Through the interface: returns the model `KEM`'s `decaps`, or an error the model maps to `none`. |
-| `hmac.Equal` | Equality of the two byte strings; its body could instead be translated, since `crypto/hmac` translates. |
+| `deriveKey(label, ss)` | `DeriveKeyContract K` in [PqGoose/GenerateFiller.lean](PqGoose/GenerateFiller.lean): returns `K label ss` for an arbitrary `K`, and leaves the secret unchanged. |
+| `keystream(key, n)` | `KeystreamContract KS`: for `n ≥ 0`, returns a fresh slice holding the first `n` bytes of `KS key`, for an arbitrary `KS` into the model's `Keystream`. |
+| `packetHMAC(ss, version, ct, ri, ad)` | `PacketHMACContract MAC` in [PqGoose/Contracts.lean](PqGoose/Contracts.lean): returns `MAC` of those inputs for an arbitrary `MAC`, and leaves them unchanged. |
+| `newStream`, `Cipher.XORKeyStream` | `StreamContract isStream KS`: a representation predicate `isStream c ks off` for a cipher at a stream offset. `newStream(key)` returns a cipher at offset 0 of `KS key`; each `XORKeyStream` XORs the next bytes of the stream and advances the offset, for separate slices and for one slice in place. `Process` calls it twice on one cipher, so a stateless contract is not enough. |
+| `kem.Scheme.CiphertextSize`, `Decapsulate` | `SchemeContract kem C Dec`, through the interface value: `CiphertextSize()` returns `C`, and `Decapsulate(sk, ct)` returns the secret `Dec sk ct` gives with a nil error, or, where `Dec` gives none, a non-nil error that `errors.Is` can inspect. `Dec` is arbitrary. |
+| `hmac.Equal` | `HmacEqualContract`: equality of the two byte strings. Its constant-time property cannot be stated here. |
+| `Params.Validate` | `ValidateContract valid`: returns a nil error exactly when `valid` says so, for an arbitrary `valid`. |
 
 These contracts say nothing about the strength of ChaCha20 or HMAC-SHA256.
 They tie the Go calls to the same abstract functions the Lean theorems P1 to
@@ -233,10 +242,11 @@ its comments and the model lemmas it needed.
 | Discharge the hypotheses of `wpReadBigSize` | A few hundred lines | 464 for `Init.lean` (159) and `BigEndian.lean` (305), the latter shared with `appendBigSize`; `ReadBigSize.lean` went from 342 to 333 | `Init.lean`, `BigEndian.lean`, `ReadBigSize.lean` |
 | `appendBigSize`, then the Go round trip | Similar to `readBigSize` (342) | 166, using the `AppendUint16/32/64` triples in `BigEndian.lean` | `AppendBigSize.lean` |
 | `frameSize`, `xorBytes`, then `generateFiller` against `filler` | One to two thousand lines | 538: 78, 126 and 334 | `FrameSize.lean`, `XorBytes.lean`, `GenerateFiller.lean` |
-| `Process` against `peel` | Several thousand lines | Not written | |
+| `Process` against `peel` | Several thousand lines | 1,211: 183, 149, 130 and 749 | `Stubs.lean`, `Contracts.lean`, `PeelBytes.lean`, `Process.lean` |
 
-All of `PqGoose/` apart from the snapshot is 1,661 lines, including the
-64-line audit. The estimates were high because Perennial's own
+All of `PqGoose/` apart from the snapshot and `proofgen`'s output is 2,913
+lines, including the 82-line audit. The snapshot is 2,709 lines over four
+packages and `proofgen`'s output 1,765. The estimates were high because Perennial's own
 `encoding/binary` and `errors` proofs covered most of what was budgeted for
 the callees, and because the loop proofs reduced to one list lemma each
 (`getElem_xorInto_take` for `xorBytes`, `xorInto_step` for `generateFiller`).
@@ -262,38 +272,97 @@ RISC-V binary proofs as well as its Go proofs.
 
 ## Process
 
-`Process` was not proved, and its triple is not stated in the tree. Commit
-03369d4 widened the translation to give `Process` and the types it touches
-(`Params`, `Packet`, `Processed`, `ReplayTag`) bodies, and to translate
-`crypto/hmac`, `golang.org/x/crypto/chacha20` and the `kem` package with
-names and types only. That translation built. Two things then stopped the
-work, and commit 242ce4c reverted it.
+[PqGoose/Process.lean](PqGoose/Process.lean) proves `wpProcess`: for
+parameters `pv`, a private key, a packet and associated data, the translated
+`Process` returns `(nil, err)` with a non-nil error exactly when
+`processModel` is `none`, and otherwise a `Processed` holding the shared
+secret, the replay tag `K "replay" ss`, and what the model's `peel` returns:
+the payload, and for a forwarding hop the next packet with its ciphertext,
+its shifted and re-extended routing info and its HMAC, each in a freshly
+allocated slice. The packet and the associated data come back unchanged.
+`processModel` is `none` when the parameters are invalid, when the version
+byte differs, or when decapsulation fails, and otherwise it is `peel` with
+the keystream `KS (K "rho" ss)` and the MAC `MAC ss version · · ad`. The
+triple is partial correctness, and because a proved triple excludes a panic,
+it also says the Go code reads and writes no slice out of bounds on any path,
+under the same hypotheses.
 
-First, any statement about `Process` takes `params` and `pkt` as Go structs,
-and a proof needs Perennial's typed points-to and struct-field instances for
-them, which Goose's `proofgen` writes. `proofgen` writes each instance for a
-type whose definition is not translated as `sorry` ("axiomatized type"): on
-that configuration, 40 `sorry` declarations in `kem` (for `Scheme`,
-`PrivateKey`, `PublicKey` and the 17 other named types of the package), 2 in
-`chacha20` (for `Cipher`), and 8 in the root package (for `Hop`,
-`ReplayLog`, `MemoryReplayLog` and `Router`). `Params` has a `kem.Scheme`
-field, so its instance rests on `Scheme`'s, and a `Process` proof on that
-translation would depend on `sorryAx`. The `Audit.lean` check would catch
-it, but the generated files themselves would put `sorry` in the tree.
+The proof has two steps. `wpProcess_bytes` proves the translated code against
+`processGo`, which is `Process` as a function in the order the Go code
+computes it, over `peelGo` in [PqGoose/PeelBytes.lean](PqGoose/PeelBytes.lean).
+It walks every path: the rejections before the frame is read (parameters,
+version through `fmt.Errorf`, the two sizes, decapsulation through
+`errors.Is`, the HMAC), the three frame rejections (the BigSize prefix, the
+payload length, the frame end), the final hop and the forwarding hop.
+`peelGo_eq_peel` and `processGo_eq_model` then identify `processGo` with the
+model, for the BigSize prefix and a 32-byte HMAC, once the routing info is at
+least 41 bytes.
 
-Second, the root package's initializer runs the initializers of every
-package it imports. Those of `chacha20` and `kem` run package variables
-whose bodies were not translated, so `wp_initialize'` gained them as two
-hypotheses, a regression for every theorem already proved.
+What the theorem assumes, all as named hypotheses and none as an axiom:
 
-The way forward is to translate the type definitions, but not the function
-bodies, of `kem.Scheme`, `kem.PrivateKey`, `kem.PublicKey` and
-`chacha20.Cipher`, and the root types `Hop`, `ReplayLog`, `MemoryReplayLog`
-and `Router`, so `proofgen` has nothing to leave as `sorry` on the path
-`Process` uses, and to translate `kem`'s package variables or accept the two
-initializer hypotheses for `Process` alone. Then the contracts in the table
-above can be stated, with the cipher as a representation predicate at a
-stream offset.
+| Hypothesis | What it says | Why it is not proved |
+|---|---|---|
+| `DeriveKeyContract`, `StreamContract`, `PacketHMACContract`, `HmacEqualContract` | The contracts in the table above. | The bodies are HMAC-SHA256 and ChaCha20, which are not translated. |
+| `SchemeContract` | The two `kem.Scheme` methods, for the interface value the parameters hold. | The KEM implementations import packages Goose rejects. |
+| `ValidateContract`, with `valid pv → 41 ≤ RoutingInfoSize` | `Params.Validate` decides `valid`, and valid parameters have room for a frame. | `Validate` is not translated. Its second check is `RoutingInfoSize < 9 + HMACSize`, read from `params.go` and not proved. |
+| `hbound` | `RoutingInfoSize + C < 2 ^ 62`, so no Go `int` overflows. | `Validate` does not give it: see the finding below. |
+| `hArr` | `==` on `[32]byte` is equality of the two arrays (`go.IsStrictlyComparable`). | The pinned Perennial states this for scalar types, pointers, channels and structs, and has no rule for arrays. It is an assumption about Go's semantics that the proof of `nextHMAC == [HMACSize]byte{}` needs. |
+
+`Process` does not consult a replay log. It returns the replay tag, and
+`Router.Process`, which is not translated, is what records it. So the
+theorem has no replay-log contract, and nothing here is proved about
+replay protection.
+
+The bytes of the ciphertext and the routing info are quantified as lists of
+the model's bytes, viewed in Go through `UInt8.toBitVec`. That view is a
+bijection, so this covers every Go byte slice.
+
+### How the translation was widened
+
+An earlier attempt (commit 03369d4, reverted in 242ce4c) stopped on two
+things, and both are now removed.
+
+`proofgen` writes the typed points-to instances of a type whose definition is
+not translated as `sorry`. The Goose option `translate_types = true`
+translates every type definition of a package and no function body, and all
+four configurations now set it, so `proofgen`'s output has no `sorry`.
+[gen.sh](gen.sh) runs `proofgen`, checks its output into
+`PqGoose/GeneratedProof`, and fails if any generated file contains `sorry`.
+
+The root initializer runs the initializers of `crypto/hmac`, `chacha20` and
+`kem`. [PqGoose/Stubs.lean](PqGoose/Stubs.lean) proves all three, so
+`wp_initialize'` has the hypotheses it had before. For that, `kem`'s four
+error variables are translated, and its other 18 package variables (the
+scheme values and four tables) are named in `[[skip]]` entries of
+[kem.toml](PqGoose/Code/github_com/roasbeef/pq_sphinx/kem.toml), as is
+`chacha20`'s one blank variable. A skipped variable has no model in Lean: the
+translated initializer does not run it. Each entry carries a written reason
+that the Go initializer of the variable only allocates and cannot panic, and
+that reason is trusted, not checked. This does not weaken an earlier result,
+because before this change `kem`'s initializer was not in the model at all.
+
+### A finding about `Params.Validate`
+
+`Validate` compares `p.PacketSize()` with `MaxPacketSize` in Go `int`
+arithmetic. For a `RoutingInfoSize` near `math.MaxInt64` the sum wraps
+negative and the check passes. Measured with a scratch test that is not in
+the tree: for `RoutingInfoSize = math.MaxInt64 - 40` and the first scheme of
+`kem.All()`, `PacketSize()` returned -9223372036854775048 and `Validate()`
+returned nil. `Process` then rejects every packet at its size check, so the
+effect there is nil. `NewPacket` would call `make` with that size. The
+parameters are chosen by the caller and not read from the wire. The code was
+not changed; `hbound` is the hypothesis this costs the theorem.
+
+### `NewPacket`
+
+`NewPacketSpec` in `Process.lean` states the `NewPacket` triple as a `Prop`:
+when `NewPacket` returns a nil error, its packet is the model's `wrap` of the
+route for some ciphertexts, secrets and padding, and the secrets come back in
+route order. It is not proved, and no theorem takes it as a hypothesis. It is
+weaker than a full specification in two stated ways: it does not say which
+inputs make `NewPacket` fail, and it leaves the ciphertexts, the secrets and
+the padding existential, because `kem.Encapsulate` and `io.ReadFull` have no
+contracts yet. `NewPacket` itself is not translated.
 
 The alternatives, as read from their repositories on 2026-12-08 and not run:
 
@@ -351,26 +420,34 @@ Lean model as the package `pqsphinx` by the path `../lean`, so the proofs
 import `PqSphinx.LenCodec` from the model's own sources rather than a copy.
 The library `PqGoose` holds the checked-in translation under
 `PqGoose/Code/github_com/roasbeef/`, next to the Goose configuration that
-produced it, and the proofs. `PqGoose/Audit.lean` checks the axioms of every
+produced it, the instances `proofgen` wrote under `PqGoose/GeneratedProof`,
+and the proofs. The same layout holds the type-only translations of `kem`,
+`crypto/hmac` and `golang.org/x/crypto/chacha20`. `PqGoose/Audit.lean` checks the axioms of every
 theorem with `#guard_msgs`, so the build fails if one gains an axiom.
 
 ```bash
 make goose
 ```
 
-runs [gen.sh](gen.sh), which builds Goose from the Perennial checkout Lake
-fetched, translates the package into a temporary directory, and fails if the
-result differs from the snapshot (`gen.sh -update` rewrites it), and then
-`lake build` here. Neither `make check` nor `make lean` builds this project.
+runs [gen.sh](gen.sh), which builds Goose and `proofgen` from the Perennial
+checkout Lake fetched, translates the four packages into a temporary
+directory, runs `proofgen` on them, and fails if a generated file contains
+`sorry` or if the result differs from the snapshot (`gen.sh -update` rewrites
+it), and then `lake build` here. Neither `make check` nor `make lean` builds this project.
 A change to a translated Go function therefore fails `make goose` until the
 snapshot is regenerated and the proofs are repaired; changing one comparison
-in `bigSizeLen` made `gen.sh` exit 1 with the diff.
+in `bigSizeLen` made `gen.sh` exit 1 with the diff. The same was checked for
+`Process` on 2026-12-08: changing `frameEnd > riSize` to `frameEnd >= riSize`
+made `gen.sh` exit 1, and with the snapshot regenerated `lake build
+PqGoose.Process` exited 1 at the forwarding hop's bounds. Removing
+`translate_types` from `chacha20.toml` made `gen.sh` exit 1 on the `sorry`
+check. All three changes were reverted.
 
 Measured on 2026-12-08 on 16 cores, from an empty `.lake`: `lake update`
 took 32.9 s, and `lake build` took 3:25.6 of wall time for 2,221 jobs, at
-the first commit of this layout. The current build is 4,017 jobs, because
-the proofs now import Perennial's `errors` and `encoding/binary` proofs; its
-time from empty was not measured again.
+the first commit of this layout. The current build is 4,277 jobs, because
+the proofs now import Perennial's `errors`, `encoding/binary`, `fmt` and
+`sync` proofs; its time from empty was not measured again.
 `.lake` is then 959 MB: Perennial 397 MB, iris-lean 370 MB, batteries 151 MB,
 Qq 25 MB, each including its Git checkout and build output. Before the build,
 the checkouts alone were 72 MB. The model's own `.lake`, which the path
@@ -378,14 +455,14 @@ dependency builds into, was 11 MB.
 
 ## Next steps, in order
 
-1. Translate the type definitions `Process` touches, as the "Process"
-   section says, regenerate the snapshot and `proofgen`'s instances, and
-   check that no instance on the path `Process` uses is `sorry`.
-2. State the contracts for `newStream` and `Cipher.XORKeyStream` (a cipher
-   at a stream offset), `packetHMAC`, `hmac.Equal`, `Params.Validate` and the
-   `kem.Scheme` methods, and the `Process` triple against `peel`.
-3. Prove the reject paths of `Process` first (`Validate`, version, sizes,
-   `Decapsulate`, HMAC), then the parse through `readBigSize`, which is
-   already proved, then the forward path.
-4. Bridge `wpGenerateFiller_model` into a triple for `NewPacket` against the
-   model's `newPacket`.
+1. Translate `Params.Validate` and prove `ValidateContract` for it. That
+   also settles whether the integer overflow in the finding above should be
+   closed in the Go code, which would remove `hbound`.
+2. Remove `hArr`: prove array equality from Perennial's semantics if a later
+   Perennial has the rule, or change the test to one Perennial can step.
+3. Write contracts for `kem.Encapsulate` and `io.ReadFull`, translate
+   `NewPacket`, and prove `NewPacketSpec` in a stronger form, using
+   `wpGenerateFiller_model`. With `wpProcess` that would give the model's
+   round trip (P1) for the Go code.
+4. Translate `Router.Process` and `MemoryReplayLog` and state the replay
+   log as an interface contract.

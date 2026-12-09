@@ -1,4 +1,6 @@
 import PqGoose.Code.github_com.roasbeef.pq_sphinx
+import PqGoose.GeneratedProof.github_com.roasbeef.pq_sphinx
+import PqGoose.Stubs
 import PqGoose.Init
 import PqGoose.BigEndian
 import PqGoose.BigSizeLen
@@ -7,4 +9,7 @@ import PqGoose.AppendBigSize
 import PqGoose.FrameSize
 import PqGoose.XorBytes
 import PqGoose.GenerateFiller
+import PqGoose.PeelBytes
+import PqGoose.Contracts
+import PqGoose.Process
 import PqGoose.Audit
