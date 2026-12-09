@@ -1,0 +1,4 @@
+# Names and types only: no declaration of this package gets a body, so a
+# proof that calls into it takes the callee as a contract.
+translate = ["!*"]
+imports = ["!*"]

@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Regenerates the checked-in Goose translation of the root package, or checks
-# that it is current. Usage, from anywhere:
+# Regenerates the checked-in Goose translations under PqGoose/Code, or checks
+# that they are current. Usage, from anywhere:
 #
 #	docs/formal/goose/gen.sh           # fail if the snapshot is stale
-#	docs/formal/goose/gen.sh -update   # rewrite the snapshot
+#	docs/formal/goose/gen.sh -update   # rewrite the snapshots
 #
 # Goose is built from the Perennial checkout that Lake fetched for this
 # project, so the translator is the one at the pinned commit. The
-# configuration next to the snapshot (pq_sphinx.toml) says which declarations
-# get bodies. The translation is written to a temporary directory and compared
-# with PqGoose/Code; nothing else in the repository is written.
+# configuration next to each snapshot (for instance pq_sphinx.toml) says which
+# declarations get bodies. The translations are written to a temporary
+# directory and compared with PqGoose/Code; nothing else in the repository is
+# written.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../../.." && pwd)
-rel=PqGoose/Code/github_com/roasbeef
 update=0
 [ "${1:-}" = "-update" ] && update=1
 
@@ -27,16 +27,30 @@ bin="$here/.lake/goose-bin"
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-mkdir -p "$tmp/$rel"
-cp "$here/$rel/pq_sphinx.toml" "$tmp/$rel/"
+# The root package, and the three packages Process calls into that Perennial
+# does not translate. Each has its configuration next to its snapshot.
+pkgs=". ./kem crypto/hmac golang.org/x/crypto/chacha20"
+snaps="github_com/roasbeef/pq_sphinx github_com/roasbeef/pq_sphinx/kem crypto/hmac
+	golang_org/x/crypto/chacha20"
+for f in $snaps; do
+	mkdir -p "$tmp/PqGoose/Code/$(dirname "$f")"
+	cp "$here/PqGoose/Code/$f.toml" "$tmp/PqGoose/Code/$f.toml"
+done
+# purego selects chacha20's portable Go code, which is what the snapshot
+# names; the root package has no build tags.
 (cd "$repo" && "$bin/goose" -out "$tmp/PqGoose/Code" -configdir "$tmp/PqGoose/Code" \
-	-lean-root github.com/roasbeef/pq-sphinx=PqGoose -dir . .)
+	-lean-root github.com/roasbeef/pq-sphinx=PqGoose -lean-root crypto/hmac=PqGoose \
+	-lean-root golang.org/x/crypto/chacha20=PqGoose -tags purego -dir . $pkgs)
 
-if [ $update = 1 ]; then
-	cp "$tmp/$rel/pq_sphinx.lean" "$here/$rel/pq_sphinx.lean"
-	echo "wrote $rel/pq_sphinx.lean"
-elif ! diff -q "$tmp/$rel/pq_sphinx.lean" "$here/$rel/pq_sphinx.lean" >/dev/null 2>&1; then
-	echo "$rel/pq_sphinx.lean is stale against the Go source: run docs/formal/goose/gen.sh -update" >&2
-	diff -u "$here/$rel/pq_sphinx.lean" "$tmp/$rel/pq_sphinx.lean" | head -40 >&2 || true
-	exit 1
-fi
+stale=0
+for f in $snaps; do
+	if [ $update = 1 ]; then
+		cp "$tmp/PqGoose/Code/$f.lean" "$here/PqGoose/Code/$f.lean"
+		echo "wrote PqGoose/Code/$f.lean"
+	elif ! diff -q "$tmp/PqGoose/Code/$f.lean" "$here/PqGoose/Code/$f.lean" >/dev/null 2>&1; then
+		echo "PqGoose/Code/$f.lean is stale against the Go source: run docs/formal/goose/gen.sh -update" >&2
+		diff -u "$here/PqGoose/Code/$f.lean" "$tmp/PqGoose/Code/$f.lean" | head -40 >&2 || true
+		stale=1
+	fi
+done
+exit $stale
