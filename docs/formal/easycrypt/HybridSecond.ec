@@ -175,7 +175,9 @@ call (_:
   if => //; last by auto.
   if => //.
   sp; if; first by move=> /> /#.
-  + by auto => />; smt(get_setE).
+  + auto => /> &1 &2 inv _ _ _ _ r _.
+    rewrite !get_set_sameE /= => x0 hx0.
+    by rewrite !get_setE; case: (x0 = (2, c{2})) => // _; exact: inv.
   by auto => />; smt().
 wp.
 rnd (fun r => Key.(+^) (F e1{1}.`1 (1, C2V.cs{1})) r)
