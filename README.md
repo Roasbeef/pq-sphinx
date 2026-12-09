@@ -147,6 +147,9 @@ What that doesn't give you:
 - [Specification](docs/spec/pq-onion-routing.md): the draft replacement for
   BOLT 4's packet sections.
 - [Architecture](docs/architecture.md): the code as it is, with diagrams.
+- [Formal verification across the stack](docs/wiki/formal-verification.md):
+  one page on what has been proven, model checked and tested here and in
+  the sibling repositories.
 - [Formal verification plan](docs/formal/plan.md): what to prove, and the
   security model the proofs have to meet.
 - [Decision records](docs/adr/README.md): why the format is shaped the way
