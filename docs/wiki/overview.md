@@ -1,7 +1,7 @@
 ---
 title: Overview
 type: overview
-updated: 2026-12-07
+updated: 2026-12-09
 sources: [docs/raw/2026-12-05-delving-pq-lightning-bolt4-section.md, docs/raw/2026-12-05-eprint-papers.md, docs/raw/2026-12-05-owner-direction.md, packet.go, process.go, kem/kem.go, docs/formal/lean/README.md, docs/formal/proverif/README.md]
 ---
 
@@ -32,12 +32,22 @@ standard library's ML-KEM, a set of committed
 [test vectors](implementation/test-vectors.md), and BOLT 4's own failure
 test vector, which the failure path reproduces byte for byte. Three
 functional properties (the round trip, the filler, and parser safety) are
-proven in Lean over a hand-written model of the packet algebra; see the
-[Lean model](../formal/lean/README.md). Integrity, payload secrecy, replay
-safety and failure attribution are checked in a symbolic
+proven in Lean over a hand-written model of the packet algebra, and the
+failure path and the KEM interface are modelled there too; see the
+[Lean model](../formal/lean/README.md). Goose and Perennial prove several Go
+functions, `Process` among them, against that model under named contracts
+([Goose proofs](../formal/goose/README.md)). Integrity, payload secrecy,
+replay safety and failure attribution are checked in a symbolic
 [ProVerif model](../formal/proverif/README.md) with ideal primitives, one
-honest hop and routes of one to three hops. Nothing about the scheme's security
-is proven, and no outside party has reviewed the code or the format. The
+honest hop and routes of one to three hops, and layer unlinkability and tail
+indistinguishability are checked there as equivalences
+([unlinkability](../formal/proverif/unlinkability.md)). Route blinding by a
+delegated key is modelled symbolically too. The hybrid combiner's robustness
+is bounded in EasyCrypt and in Lean over VCV-io, for classical adversaries.
+These are results about models with stated assumptions. Nothing about the
+scheme's security is proven, and no outside party has reviewed the code or
+the format. [One page](formal-verification.md) lists every result with its
+limits. The
 [security properties](concepts/security-properties.md) page separates what is
 argued, what is tested and what is open.
 

@@ -533,3 +533,38 @@ a dated addendum that links the model; its decision is unchanged. `make
 check`, `make lean` and `make easycrypt` exit 0 on the merged tree. `make
 goose`, `make vcvio` and `make proverif-blinding` were not rerun here, since
 no merge touched their files in a conflicting way.
+
+## [2026-12-09] lint | After the two formal verification rounds
+
+One pass over every page against the tree at `main` (`ec26be5`), the READMEs
+under `docs/formal/`, the open issues in the tracker, and the three sibling
+repositories' formal READMEs, read only. `make check` passed before and after.
+`make sizes` was not run, since no page's size figures were touched, and none
+of the slow formal gates was run.
+
+Fixed: `open-questions.md` said the route blinding construction was left to
+the owner, though ADR-005 chose construction A; it now says what ADR-005
+decided, that the ProVerif model exists, and what stays open. It gained
+entries for the combiner (issue 1) and for `Params.Validate` (issue 11), the
+only two open issues. `security-properties.md` opened with "As of 2026-12-05
+only correctness has a proof"; the intro now lists the Lean, Goose, ProVerif
+and EasyCrypt results with their scope. Its "Link unlinkability" and
+"Route-length hiding" rows said "Argued"; they now say that layer
+unlinkability and tail indistinguishability are ProVerif equivalences over
+ideal primitives on routes of two and three hops with one honest hop, and
+list what the models leave out (frame lengths, XOR inside the games, more than
+three hops, a computational bound, timing). `overview.md` and the intro of
+`route-blinding.md` no longer say that nothing about blinding is modelled.
+`plan.md` and `next.md` no longer say "Nothing has been tried" about Goose
+without the date and the result, and the plan's remark that the unlinkability
+claim is an argument until the oracle model goes through now points at step 3.
+`next.md` has a new baseline, drops the claim that the failure path is outside
+all models, and calls the unresolved TI results by their number (the three
+HMAC variants). `filler.md` and `security-properties.md` said three vectors
+where `testdata/vectors.json` has four routes. `formal-verification.md` no
+longer says the sibling second rounds sit on local branches; they merged. The
+README's check list gained `make proverif-blinding`.
+
+Found and left alone: the spec was not touched. The `unlinkability.md` and
+`proverif/README.md` pages were not edited, since they match their expected
+files.

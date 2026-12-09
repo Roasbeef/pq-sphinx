@@ -1,7 +1,7 @@
 ---
 title: Formal verification across the stack
 type: overview
-updated: 2026-12-08
+updated: 2026-12-09
 sources: [README.md, Makefile, docs/next.md, docs/formal/plan.md, docs/formal/lean/README.md, docs/formal/easycrypt/README.md, docs/formal/vcvio/README.md, docs/formal/goose/README.md, docs/formal/lean/PqSphinx/Kem.lean, docs/formal/lean/PqSphinx/KemPacket.lean, docs/formal/lean/PqSphinx/KemDH.lean, docs/formal/lean/PqSphinx/Failure.lean, docs/formal/lean/PqKaiburr/README.md, docs/formal/proverif/README.md, docs/formal/proverif/unlinkability.md, docs/formal/proverif/blinding/README.md, docs/formal/tamarin/README.md]
 ---
 
@@ -21,9 +21,12 @@ chosen or random inputs. None of it shows that any scheme is secure.
 
 The three sibling repositories were private on 2026-12-08, so the links into
 them resolve only for readers with access. The second round of work on
-2026-12-08 was merged on local branches in each repository, so the links to
-its directories resolve once those branches reach `main`. The sibling rows
-were copied from each directory's own README; nothing in them was rerun for
+2026-12-08 was merged to `main` in each of them (`fv2-round` in
+pq-bolt-noise, `fv2-lean` in pq-lightning-gossip and pq-lightning-channels),
+so the links point at `main`. On 2026-12-09 the sibling rows were compared
+with each repository's READMEs and handoff as they stand on `main`: the
+state counts, the schedule counts, the call counts, the coverage figures, the
+variant counts and the axiom statements agree. Nothing in them was rerun for
 this page.
 
 ## pq-sphinx
@@ -120,7 +123,8 @@ consumed any repository's vectors.
   `hbound`), removing the array equality hypothesis, proving `NewPacketSpec`,
   and then `Router.Process` and the replay log. In the equivalence games, a
   second honest hop, XOR, frames of different lengths, routes over three
-  hops, and the three TI results without a trace. P11 and P12 are untested.
+  hops, and the TI results for the three HMAC variants, which end without a
+  trace. P11 and P12 are untested.
   For route blinding, spec text, and in the model the hybrid
   `DeriveKeyPair`, fallback to the node key, failure messages and a joint
   model of honest and adversarial recipients. Whether `DecryptError` should

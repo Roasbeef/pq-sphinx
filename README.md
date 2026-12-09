@@ -195,5 +195,6 @@ make easycrypt # the combiner's security proof (needs EasyCrypt)
 make vcvio     # the same proof in Lean (needs elan, fetches Mathlib)
 make proverif  # the ProVerif model (needs ProVerif)
 make proverif-step3  # the unlinkability games, about nine minutes
+make proverif-blinding  # the route blinding models, about eight minutes
 make tamarin   # the Tamarin tagging model (needs tamarin-prover)
 ```

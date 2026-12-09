@@ -1,6 +1,6 @@
 # Formal verification plan
 
-Status, 2026-12-08: steps 1 to 3 are done and on `main`.
+Status, 2026-12-09: steps 1 to 3 are done and on `main`.
 P1, P2 and P3 are proven in Lean over a hand-written model of the
 byte-level algorithm; see [the Lean model](lean/README.md). P4, P5, P8 and
 P10 are checked in ProVerif over a symbolic model with ideal primitives;
@@ -19,7 +19,7 @@ one honest hop; and route blinding (ADR-005) is modelled in
 [ProVerif](proverif/blinding/README.md).
 A one-page summary across this repository and its siblings is in
 [the wiki](../wiki/formal-verification.md).
-Neither result is a proof that the scheme is secure. Lean 4,
+None of these results is a proof that the scheme is secure. Lean 4,
 ProVerif, Tamarin, EasyCrypt and TLC are installed on the development
 machine; `docs/execution.md` section 7 says where and how to run each.
 CryptoVerif is not installed.
@@ -364,8 +364,9 @@ replacing the question of whether to extract or hand-write this model: the
 hand-written `filler` and `peel` become the specifications that Hoare
 triples for the translated functions are stated against. The model is
 written as plain functions over `List UInt8` and pinned to v4.36.0, the
-toolchain Perennial's `lean-toolchain` names, with that in mind. Nothing has
-been tried. Perennial's README also says it has a crash semantics and a
+toolchain Perennial's `lean-toolchain` names, with that in mind. When this
+was written, on 2026-12-05, nothing had been tried; the result is below.
+Perennial's README also says it has a crash semantics and a
 crash adequacy theorem but no crash program logic yet, which bears on step 5
 and the replay log under crashes. All of this is as read from the README on
 2026-12-05, not tested.
@@ -595,8 +596,12 @@ P12. None of these says anything about an adversary.
 - Does removing the SPRP payload change the security model compared with
   the Sphinx proofs, given that Lightning's payloads sit in the header? The
   security-model section argues that it replaces payload non-malleability
-  with whole-packet integrity and removes the tagging attack. That is an
-  argument until the LU model with an unrestricted oracle goes through.
+  with whole-packet integrity and removes the tagging attack. Step 3 has since
+  checked layer unlinkability as a symbolic equivalence, with the oracle
+  answering every packet but the challenge, and the Tamarin model checks the
+  tagging attack with XOR; both are over ideal primitives and bounded routes,
+  with the limits in [unlinkability](proverif/unlinkability.md). The
+  computational form of the claim is not proven.
 - By how much can an adversary exceed the honest path bound in P11?
 - Appendix E of Kuhn, Beck and Strufe (the proof for the repaired Sphinx
   variant) and the Camenisch and Lysyanskaya paper still need a first-hand

@@ -1,17 +1,19 @@
 ---
 title: Route blinding with a KEM
 type: concept
-updated: 2026-12-08
+updated: 2026-12-09
 sources: [docs/raw/2026-12-05-bolt4-route-blinding.md, docs/spec/pq-onion-routing.md, params.go, kem/kem.go, cmd/onionsize/main.go, docs/formal/proverif/blinding/README.md]
 ---
 
 # Route blinding with a KEM
 
 This is a design note. Nothing on this page is implemented, specified or
-tested. It asks whether BOLT 4's blinded paths can be rebuilt on
+tested in Go. It asks whether BOLT 4's blinded paths can be rebuilt on
 [KEM Sphinx](kem-sphinx.md), gives three constructions with their costs,
 and says which parts of the format each one touches. Every security
-statement here is an argument in prose. None has been modelled or proven.
+statement here is an argument in prose. Construction A, the one the owner
+chose, has since been modelled symbolically (see the last section), with the
+limits stated there. Nothing is proven.
 
 The short answer: it is feasible, and none of the constructions changes
 the layout of the onion packet. What cannot be kept is the mechanism. BOLT 4

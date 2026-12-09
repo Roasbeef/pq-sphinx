@@ -1,7 +1,7 @@
 ---
 title: Open questions
 type: questions
-updated: 2026-12-07
+updated: 2026-12-09
 sources: [docs/raw/2026-12-05-delving-pq-lightning-bolt4-section.md, docs/raw/2026-12-05-owner-direction.md, docs/raw/2026-12-05-eprint-papers.md, params.go, kem/sizes.go, kem/lattice.go, docs/raw/2026-12-05-kaiburr-reference-code.md]
 ---
 
@@ -42,11 +42,18 @@ lightning-onion (32,768 bytes, see
 [the BOLT 4 source page](sources/bolt4-lightning-onion.md)). None of the
 three is implemented or specified here.
 
-For blinded paths there is now a design note,
+For blinded paths there is a design note,
 [route blinding with a KEM](concepts/route-blinding.md). It argues that
 they are feasible without changing the packet layout, at the cost of one
-extra ciphertext per blinded hop, and leaves the choice between its
-constructions to the owner.
+extra ciphertext per blinded hop. The owner chose construction A, the
+delegated key, on 2026-12-05 ([ADR-005](../adr/005-route-blinding-by-delegated-key.md)),
+as a direction. It is modelled symbolically in
+[ProVerif](../formal/proverif/blinding/README.md) and is neither specified
+nor implemented. What stays open is the spec text for the blinded path
+encoding and for a path ciphertext that arrives beside the onion as against
+inside its payload, whether a cheaper second mechanism for paths given to
+one payer is worth specifying, and whether a node holds a separate key for
+path ciphertexts.
 
 Trampoline is a different case, because it does not use key blinding. As
 the proposal is usually described, a trampoline onion is a second, smaller
@@ -69,6 +76,14 @@ could keep using Sphinx blinding, with a single point in the header, and save
 those bytes on every later hop. Nobody has worked out whether the split-key
 combiner's proof survives that, and the saving is under 5% of a hybrid
 ML-KEM-768 hop. Unexamined.
+
+**The combiner.** ADR-004 chose the split-key PRF combiner for the hybrids.
+Whether a single-hash combiner would serve better is the subject of
+[issue 1](https://github.com/Roasbeef/pq-sphinx/issues/1), still open. The
+EasyCrypt and Lean proofs of the combiner use no random oracle, so for the
+split-key form the question is whether HMAC-SHA256 is a PRF against a
+quantum adversary making classical queries. See
+[hybrid KEMs](concepts/hybrid-kems.md).
 
 ## Claims that need a source
 
@@ -97,6 +112,14 @@ of KEM Sphinx to cite. The [formal plan](../formal/plan.md) is this repo's
 answer.
 
 ## Things not built
+
+**Parameter bound in `Params.Validate`.**
+[Issue 11](https://github.com/Roasbeef/pq-sphinx/issues/11) records that
+`Params.Validate` accepts a `RoutingInfoSize` near `math.MaxInt64`, for which
+the packet size sum wraps negative in Go `int` arithmetic. The parameters
+come from the caller and not from the wire. This is a code question and not a
+design one; it is listed here because the Goose proof of `Process` carries the
+hypothesis `hbound` on its account. Open, and the code is unchanged.
 
 **Kaiburr hybrids and Kaiburr's remaining checks.** [Kaiburr](schemes/kaiburr.md)
 is implemented in Go and matches the authors' reference program for the first
