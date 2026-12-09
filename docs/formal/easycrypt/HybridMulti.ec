@@ -196,7 +196,7 @@ wp; rnd predT; skip => />.
 by rewrite drange_ll 1:gt0_q /= /#.
 qed.
 
-(* As hybrid_mc_first, with twice the first KEM's decapsulation failure
+(* As hybrid_mc_second, with twice the first KEM's decapsulation failure
    probability added inside the factor q. *)
 lemma hybrid_mc_first_delta &m :
   `|Pr[MCH.MC(A).main(false) @ &m : res] - Pr[MCH.MC(A).main(true) @ &m : res]|
@@ -314,7 +314,7 @@ wp; rnd predT; skip => />.
 by rewrite drange_ll 1:gt0_q /= /#.
 qed.
 
-(* As hybrid_mc_second, with twice the first KEM's decapsulation failure
+(* As hybrid_mc_second, with twice the second KEM's decapsulation failure
    probability added inside the factor q. *)
 lemma hybrid_mc_second_delta &m :
   `|Pr[MCH.MC(A).main(false) @ &m : res] - Pr[MCH.MC(A).main(true) @ &m : res]|

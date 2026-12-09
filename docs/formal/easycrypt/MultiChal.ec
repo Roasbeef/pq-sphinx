@@ -13,7 +13,7 @@
    from the start. README.md says how this differs from a game in which
    the adversary asks for challenges one at a time.
 
-   The file is a theory over an abstract KEM, so that Hybrid_MC.ec can
+   The file is a theory over an abstract KEM, so that HybridMulti.ec can
    clone it for the hybrid of Combiner.ec. Nothing here is specific to a
    scheme. *)
 

@@ -35,7 +35,7 @@ make easycrypt
 That runs `run.sh`. For each `.ec` file it:
 
 - checks the file with `easycrypt compile -no-eco`, so nothing comes from EasyCrypt's cache;
-- fails the file if it contains `admit` or a global `axiom`;
+- fails the file if it contains `admit`, `admitted` or a global `axiom`;
 - compares the statements the file prints with the file of the same name in `expected/`.
 
 The expected files hold the theorems exactly as EasyCrypt states them,
@@ -504,14 +504,21 @@ hop of [the spec](../../spec/pq-onion-routing.md) and one honest sender.
 Bodies are an abstract type with an abstract XOR and an abstract uniform
 distribution. `hop_secrecy` assumes that XOR with a fixed string is an
 involution, that XOR commutes, and that the distribution gives every
-string the same weight. Byte strings of one length with the uniform
-distribution meet all three; that instance is not built in EasyCrypt.
+string the same weight. It does not assume the distribution is lossless,
+so the statement also holds, and says little, for a distribution that
+gives every string weight zero. Byte strings of one length with the
+uniform distribution meet all three; that instance is not built in
+EasyCrypt.
 
 **The adversary.** It runs in two steps. First it sees the hop's public
 key and chooses the payload `m` and the associated data `a` of the honest
 header, with no oracle. Then it is given the honest header and an oracle
 that processes headers. On acceptance the oracle returns the whole
-decrypted body, which is more than a real hop shows anyone.
+decrypted body. A real hop shows the decrypted bytes only in the packet it
+forwards, but it also shows something the oracle does not: the forwarded
+packet ends with stream bytes `R` through `R + s - 1` of `rho`, beyond the
+`R` bytes the model's `prg` stands for. So the oracle is neither more nor
+less than a real hop.
 
 **Integrity, in plain terms.** The game `INT` generates the hop's key
 pair, makes the sender's encapsulation, lets the adversary choose `m` and
@@ -580,7 +587,9 @@ most one verification query per oracle query.
 - **More than one hop.** There is one hop and one layer of encryption.
   Nothing here composes hops into a route, and the body the hop decrypts
   is not parsed into a frame, a next ciphertext and a next tag. The filler
-  and the shift of `routing_info` are absent.
+  and the shift of `routing_info` are absent, and so are the stream bytes
+  past `R` that the hop appends when it forwards. The PRG assumption here
+  is about the first `R` bytes of the stream only.
 - **More than one honest packet.** The sender encapsulates once. A node key
   that receives `q` honest packets needs the hop games with `q` honest
   headers. `MultiChal.ec` gives the KEM notion that such a proof would

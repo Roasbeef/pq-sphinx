@@ -10,7 +10,7 @@
 
    Each statement comes in two forms. The _first form relies on the first
    KEM and assumes it perfectly correct, which a Diffie-Hellman KEM is.
-   The _second form relies on the second KEM and pays twice its
+   The _second form relies on the second KEM and adds a multiple of its
    decapsulation failure probability, which is the form ML-KEM needs. *)
 
 require import AllCore Distr DBool FMap FSet List.

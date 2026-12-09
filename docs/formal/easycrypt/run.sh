@@ -45,7 +45,7 @@ trap 'rm -rf "$out"' EXIT
 
 status=0
 for f in "${files[@]}"; do
-	if grep -nw admit "$f.ec"; then
+	if grep -nwE 'admit|admitted' "$f.ec"; then
 		echo "FAIL $f: contains admit"
 		status=1
 		continue
