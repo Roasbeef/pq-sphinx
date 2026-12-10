@@ -598,3 +598,13 @@ exists for the new schemes), any benchmark, and `make goose` (the Goose
 snapshot was not regenerated). The group has no known-answer test against an
 outside source. `wiki/formal-verification.md`'s count of 14 schemes is about
 pq-bolt-noise and was left alone.
+
+## [2026-12-09] change | Construction and processing diagrams on the KEM Sphinx page
+
+Added two Mermaid flowcharts to `wiki/concepts/kem-sphinx.md`: packet
+construction at the origin node and processing at a hop, each with the
+hybrid KEM step drawn out. They follow the spec's "Packet construction" and
+"Onion decryption" sections and include the replay check, which the
+code-level diagrams in `architecture.md` do not. Both were rendered with the
+Mermaid command-line tool to check that they parse. No code or wire format
+changed.

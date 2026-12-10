@@ -1,8 +1,8 @@
 ---
 title: KEM Sphinx
 type: concept
-updated: 2026-12-05
-sources: [docs/raw/2026-12-05-eprint-papers.md, packet.go, process.go, failure.go]
+updated: 2026-12-09
+sources: [docs/raw/2026-12-05-eprint-papers.md, docs/spec/pq-onion-routing.md, packet.go, process.go, failure.go, kem/hybrid.go]
 ---
 
 # KEM Sphinx
@@ -85,6 +85,77 @@ decides whether a ciphertext follows at all.
 
 Nothing from the packet is parsed before the HMAC check passes. Step 7 is
 where the [filler](filler.md) comes from.
+
+## Construction and processing as diagrams
+
+These two diagrams follow "Packet construction" and "Onion decryption" in
+[the spec](../../spec/pq-onion-routing.md), with the KEM step drawn for a
+[hybrid](hybrid-kems.md). For a suite with one KEM, each KEM box is a single
+`Encaps` or `Decaps` and `ss` is its output. `label` is
+`"pq-sphinx/hybrid/" || name1 || "+" || name2`. The diagrams in
+[architecture](../../architecture.md) show the same two paths at the level
+of the Go functions; unlike those, the second diagram here includes the
+replay check, which the spec requires of a hop. `Process` does not do it:
+its callers use `Router` or check the tag it returns.
+
+The origin node builds a packet:
+
+```mermaid
+flowchart TD
+    A["Route: pk[0..n-1], payload[0..n-1], associated data ad"] --> B
+
+    subgraph KEM["Per hop i: hybrid encapsulation"]
+        B["Encaps to pk[i] with fresh randomness"] --> B1["DHKEM half: ct1 = ephemeral point, ss1"]
+        B --> B2["Lattice half: ct2 = ML-KEM ciphertext, ss2"]
+        B1 --> C["ct[i] = ct1 || ct2"]
+        B2 --> C
+        C --> D["ss[i] = HMAC(ss1, label || 0x01 || ct[i]) XOR HMAC(ss2, label || 0x02 || ct[i])"]
+    end
+
+    D --> E["rho[i] = HMAC('rho', ss[i])<br/>mu[i] = HMAC('mu', ss[i])"]
+    E --> F["Compute filler from the rho[0..n-2] streams"]
+    F --> G["routing_info = R random bytes<br/>next_hmac = 32 zero bytes"]
+    G --> H
+
+    subgraph WRAP["For i = n-1 down to 0"]
+        H["Build frame i: length || payload[i] || next_hmac || ct[i+1]<br/>(the last frame has no ciphertext)"] --> I["Shift routing_info right by the frame length, write the frame at the front"]
+        I --> J["XOR routing_info with the ChaCha20 stream for rho[i]"]
+        J --> K["If i = n-1: overwrite the tail with the filler"]
+        K --> L["next_hmac = HMAC(mu[i], version || ct[i] || routing_info || ad)"]
+        L -->|"next i"| H
+    end
+
+    L --> M["Packet = version || ct[0] || routing_info || next_hmac"]
+```
+
+Each hop processes it:
+
+```mermaid
+flowchart TD
+    A["Receive: version || kem_ciphertext || routing_info || hmac"] --> B{"Length is 1 + C + R + 32<br/>and version is known?"}
+    B -->|no| X["Reject"]
+    B -->|yes| C
+
+    subgraph KEM["Hybrid decapsulation with the hop's key"]
+        C["Split kem_ciphertext into ct1 || ct2"] --> C1["DHKEM half: ss1"]
+        C --> C2["Lattice half: ss2"]
+        C1 --> D["ss = HMAC(ss1, label || 0x01 || ct) XOR HMAC(ss2, label || 0x02 || ct)"]
+        C2 --> D
+    end
+
+    D --> E["mu = HMAC('mu', ss)<br/>rho = HMAC('rho', ss)"]
+    E --> F{"HMAC(mu, version || kem_ciphertext || routing_info || ad)<br/>equals hmac, and Decaps succeeded?"}
+    F -->|no| X
+    F -->|yes| G["XOR routing_info with the ChaCha20 stream for rho"]
+    G --> H{"Frame at the front parses<br/>and fits in R bytes?"}
+    H -->|no| X
+    H -->|yes| I{"Replay tag already seen?"}
+    I -->|yes| X
+    I -->|no| J["Record the replay tag"]
+    J --> K{"next_hmac all zero?"}
+    K -->|yes| L["Final node: deliver the payload"]
+    K -->|no| M["Forward: version || next_kem_ciphertext ||<br/>remaining routing_info extended with rho stream bytes || next_hmac"]
+```
 
 ## The failure path
 
