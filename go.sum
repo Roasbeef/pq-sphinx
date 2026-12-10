@@ -2,6 +2,8 @@ github.com/cloudflare/circl v1.6.3 h1:9GPOhQGF9MCYUeXyMYlqTR6a5gTrgR/fBLXvUgtVcg
 github.com/cloudflare/circl v1.6.3/go.mod h1:2eXP6Qfat4O/Yhh8BznvKnJ+uzEoTQ6jVKJRn81BiS4=
 github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.1 h1:5RVFMOWjMyRy8cARdy79nAmgYw3hK/4HUq48LQ6Wwqo=
 github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.1/go.mod h1:ZXNYxsqcloTdSy/rNShjYzMhyjf0LaoftYK0p+A3h40=
+github.com/roasbeef/finneycurves v0.0.0-20261206222006-41a059df9452 h1:PqlpUQv5hKRNfRto5LCna5YbaLo/gXvmNjrI0KbVqoI=
+github.com/roasbeef/finneycurves v0.0.0-20261206222006-41a059df9452/go.mod h1:TI8VZMPI6YgWmRgLH+8bJhTlIs3Tg2MA63s85SLAYMI=
 github.com/roasbeef/secp384k1 v0.0.0-20261205213741-9c16770ffa0e h1:yZZ8CBrg+PdLcDsLPhOABgZnKY/cvV+PXeyS3sKENhk=
 github.com/roasbeef/secp384k1 v0.0.0-20261205213741-9c16770ffa0e/go.mod h1:nmABi12xJKeegaSzOC28wrsa+jsEdX8/qJBcBwyO2o4=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=

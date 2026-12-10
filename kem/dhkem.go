@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 
 	"github.com/decred/dcrd/dcrec/secp256k1/v4"
+	"github.com/roasbeef/finneycurves/secp512k1"
 	"github.com/roasbeef/secp384k1"
 )
 
@@ -22,6 +23,13 @@ var (
 	// has had no outside review, and its variable-base scalar
 	// multiplication is not constant time.
 	DHKEMSecp384k1 Scheme = &dhkem{group: secp384k1Group{}}
+
+	// DHKEMSecp512k1 is hashed ElGamal over secp512k1, the 512-bit
+	// candidate of the same curve family, nicknamed Finney-512. The same
+	// cautions apply as for secp384k1: the curve implementation is
+	// experimental, has had no outside review, and its variable-base
+	// scalar multiplication makes no constant-time claim here.
+	DHKEMSecp512k1 Scheme = &dhkem{group: secp512k1Group{}}
 
 	// DHKEMP521 is hashed ElGamal over NIST P-521 (secp521r1). Every
 	// operation on a scalar goes through the standard library's
@@ -312,6 +320,69 @@ func (g secp384k1Group) dh(scalar, point []byte) ([]byte, bool) {
 	// The group has prime order and cofactor one, so a nonzero scalar
 	// times a valid point is never the point at infinity.
 	jac := secp384k1.ScalarMult(s, &p)
+	aff := jac.Affine()
+	out := aff.X.Bytes()
+
+	return out[:], true
+}
+
+// secp512k1Group is secp512k1 with 64-byte x-only points, encoded as
+// secp384k1Group encodes its points.
+type secp512k1Group struct{}
+
+func (secp512k1Group) name() string    { return "secp512k1" }
+func (secp512k1Group) scalarSize() int { return 64 }
+func (secp512k1Group) pointSize() int  { return 64 }
+
+// scalar decodes a private scalar, rejecting zero and values not below n.
+func (secp512k1Group) scalar(b []byte) (*secp512k1.Scalar, bool) {
+	var (
+		s   secp512k1.Scalar
+		buf [64]byte
+	)
+	copy(buf[:], b)
+	if _, canonical := s.SetBytes(&buf); !canonical || s.IsZero() {
+		return nil, false
+	}
+
+	return &s, true
+}
+
+func (g secp512k1Group) basePoint(scalar []byte) ([]byte, bool) {
+	s, ok := g.scalar(scalar)
+	if !ok {
+		return nil, false
+	}
+
+	jac := secp512k1.ScalarBaseMult(s)
+	aff := jac.Affine()
+	x := aff.X.Bytes()
+
+	return x[:], true
+}
+
+func (g secp512k1Group) dh(scalar, point []byte) ([]byte, bool) {
+	s, ok := g.scalar(scalar)
+	if !ok || len(point) != g.pointSize() {
+		return nil, false
+	}
+
+	var (
+		buf [64]byte
+		x   secp512k1.FieldVal
+		p   secp512k1.AffinePoint
+	)
+	copy(buf[:], point)
+	if _, canonical := x.SetBytes(&buf); !canonical {
+		return nil, false
+	}
+	if !p.LiftX(&x, false) {
+		return nil, false
+	}
+
+	// The group has prime order and cofactor one, so a nonzero scalar
+	// times a valid point is never the point at infinity.
+	jac := secp512k1.ScalarMult(s, &p)
 	aff := jac.Affine()
 	out := aff.X.Bytes()
 

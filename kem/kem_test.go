@@ -31,10 +31,13 @@ func TestWireSizes(t *testing.T) {
 		"Kaiburr-6144":                {9248, 9600},
 		"DHKEM-secp256k1":             {33, 33},
 		"DHKEM-secp384k1":             {48, 48},
+		"DHKEM-secp512k1":             {64, 64},
 		"DHKEM-P521":                  {67, 67},
 		"DHKEM-secp256k1+ML-KEM-768":  {1217, 1121},
 		"DHKEM-secp384k1+ML-KEM-768":  {1232, 1136},
 		"DHKEM-secp384k1+ML-KEM-1024": {1616, 1616},
+		"DHKEM-secp512k1+ML-KEM-768":  {1248, 1152},
+		"DHKEM-secp512k1+ML-KEM-1024": {1632, 1632},
 		"DHKEM-P521+ML-KEM-768":       {1251, 1155},
 		"DHKEM-P521+ML-KEM-1024":      {1635, 1635},
 	}
@@ -191,14 +194,16 @@ func TestRejectsBadInput(t *testing.T) {
 func TestDHKEMRejectsInvalidPoints(t *testing.T) {
 	t.Parallel()
 
-	for _, s := range []Scheme{DHKEMSecp256k1, DHKEMSecp384k1, DHKEMP521} {
+	for _, s := range []Scheme{
+		DHKEMSecp256k1, DHKEMSecp384k1, DHKEMSecp512k1, DHKEMP521,
+	} {
 		sk, err := GenerateKey(s, seeded("invalid/"+s.Name()))
 		require.NoError(t, err)
 
 		// An all-zero encoding is not a point on any of the curves:
 		// zero is not a valid compressed-point prefix, and x = 0 has
-		// no square root for y^2 = 7 in either secp256k1 or
-		// secp384k1's field.
+		// no square root for y^2 = 7 in the field of secp256k1,
+		// secp384k1 or secp512k1.
 		zero := make([]byte, s.PublicKeySize())
 		_, err = s.ParsePublicKey(zero)
 		require.ErrorIs(t, err, ErrPublicKey, s.Name())
