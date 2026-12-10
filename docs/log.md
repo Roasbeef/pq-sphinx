@@ -580,3 +580,21 @@ wire change and the vectors were not regenerated. The Goose proof was not
 touched and still assumes `hbound`; `formal/goose/README.md`, `formal/plan.md`,
 `next.md`, `wiki/formal-verification.md` and `wiki/open-questions.md` now say
 that the code is fixed and the hypothesis remains. `make goose` was not rerun.
+
+## [2026-12-09] change | secp512k1 DHKEM and two hybrids
+
+`kem.DHKEMSecp512k1` (`DHKEM-secp512k1`), `Secp512k1MLKEM768` and
+`Secp512k1MLKEM1024` were added, on the `secp512k1` package of
+`github.com/roasbeef/finneycurves` at commit `41a059d`, at the owner's
+request (ADR-008). `kem.All()` now lists seventeen schemes. Pages updated:
+the spec (seed sizes, encoding table, a secp512k1 paragraph, label names,
+both size tables, side channels, a reference), `README.md`, `architecture.md`,
+`next.md`, `index.md`, `adr/README.md`, the new ADR-008, and the wiki pages
+`overview`, `packet-sizes`, `dhkem`, `hybrids`, `code-map`, `testing`,
+`kem-interface` and `security-properties`. Size rows are copied from
+`make sizes`. The scheme counts were checked against `kem.All()`, which the
+end-to-end and wire-size tests iterate. Not run: `make vectors` (no vector
+exists for the new schemes), any benchmark, and `make goose` (the Goose
+snapshot was not regenerated). The group has no known-answer test against an
+outside source. `wiki/formal-verification.md`'s count of 14 schemes is about
+pq-bolt-noise and was left alone.

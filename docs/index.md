@@ -29,8 +29,8 @@ pages are in [AGENTS.md](../AGENTS.md), and the history of changes is in
 
 - [ML-KEM](wiki/schemes/ml-kem.md): the three FIPS 203 sets, run on the repository's lattice code and checked against circl and the standard library.
 - [Kaiburr](wiki/schemes/kaiburr.md): ML-KEM at module rank 7, 18 and 24. Implemented in Go and checked against the authors' reference code and standard ML-KEM.
-- [Diffie-Hellman KEMs](wiki/schemes/dhkem.md): hashed ElGamal over secp256k1, the experimental secp384k1, and NIST P-521.
-- [The hybrid schemes](wiki/schemes/hybrids.md): the five implemented pairings and the Kaiburr pairings, which are only sized.
+- [Diffie-Hellman KEMs](wiki/schemes/dhkem.md): hashed ElGamal over secp256k1, the experimental secp384k1 and secp512k1, and NIST P-521.
+- [The hybrid schemes](wiki/schemes/hybrids.md): the seven implemented pairings and the Kaiburr pairings, which are only sized.
 
 ## Implementation
 
@@ -84,7 +84,7 @@ These are not wiki pages. They are maintained under their own rules.
 - [ProVerif route blinding model](formal/proverif/blinding/README.md): construction A of ADR-005 in the symbolic model, with secrecy, integrity, what a recipient can read, and identity hiding of a blinded hop, and three broken derivations.
 - [Unlinkability models](formal/proverif/unlinkability.md): layer unlinkability and tail indistinguishability as ProVerif equivalences on routes of two and three hops, with the broken variants that fail them.
 - [Tamarin tagging model](formal/tamarin/README.md): the adversary that flips bits of a field it cannot read, with XOR as a built-in theory.
-- [Decision records](adr/README.md): decisions whose consequences outlive the change that made them. Seven so far.
+- [Decision records](adr/README.md): decisions whose consequences outlive the change that made them. Eight so far.
 - [next.md](next.md): the handoff. Where the tree is and what to do next.
 - [execution.md](execution.md): how work is planned, delegated and verified here.
 - [notebook.md](notebook.md): the dated lab notebook.

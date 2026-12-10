@@ -15,12 +15,16 @@ run in that pass. The remaining claims were last checked on 2026-12-05 or
 
 ## Where it is
 
-The KEM Sphinx packet format works end to end in Go for fourteen schemes:
+The KEM Sphinx packet format works end to end in Go for seventeen schemes:
 ML-KEM-512, 768 and 1024, Kaiburr-1792, -4608 and -6144, hashed-ElGamal
-DHKEMs over secp256k1, secp384k1 and NIST P-521, and five hybrids. The
+DHKEMs over secp256k1, secp384k1, secp512k1 and NIST P-521, and seven hybrids. The
 P-521 DHKEM and its two hybrids, `DHKEM-P521+ML-KEM-768` and
 `DHKEM-P521+ML-KEM-1024`, were added on 2026-12-07 (ADR-007), because a
-Bitcoin base-layer upgrade proposal picks P-521 as its curve. A packet is built by
+Bitcoin base-layer upgrade proposal picks P-521 as its curve. The secp512k1
+DHKEM and its two hybrids, `DHKEM-secp512k1+ML-KEM-768` and
+`DHKEM-secp512k1+ML-KEM-1024`, were added on 2026-12-09 at the owner's
+request (ADR-008), on `github.com/roasbeef/finneycurves` at commit
+`41a059d`. A packet is built by
 `NewPacket`, peeled by `Process` at each hop, and a failure message makes the return trip through
 `EncryptError`, `WrapError` and `DecryptError`.
 
@@ -172,7 +176,7 @@ What exists beyond the code:
   [formal/proverif/blinding/](formal/proverif/blinding/README.md) (`make
   proverif-blinding`): the program proofs, the game-based proofs and the
   route blinding model. None of these targets is part of `make check`.
-- [adr/](adr/README.md): seven decisions.
+- [adr/](adr/README.md): eight decisions.
 - [index.md](index.md) and `wiki/`: the knowledge base, maintained under the
   rules in `AGENTS.md`.
 - `testdata/vectors.json`: four complete routes. Regenerated on
@@ -199,6 +203,10 @@ Do not re-litigate these without new information. Each has an ADR.
 - P-521 is a third classical half, on the standard library's `crypto/ecdh`,
   with 67-byte compressed points and a 66-byte seed whose seven high bits
   are cleared (ADR-007).
+- secp512k1 is a fourth classical half, experimental like secp384k1, with
+  64-byte x-only points and a 64-byte seed read directly as the scalar
+  (ADR-008). Its nickname in the finneycurves repository is Finney-512; the
+  code and docs use the systematic name.
 - Route blinding gives each blinded hop a KEM key pair derived from a
   ciphertext to its node key, and stays hybrid under a hybrid suite
   (ADR-005). A direction, not yet spec text or code.
@@ -447,12 +455,17 @@ that already exist and changes no decision, so it ranks below these.
 
 ## Known weaknesses
 
-- The secp256k1 and secp384k1 DHKEMs are not constant time. The secp384k1
-  one is variable time with the hop's long-term key, and the secp256k1 one
+- The secp256k1, secp384k1 and secp512k1 DHKEMs are not constant time. The
+  secp384k1 one is variable time with the hop's long-term key, the secp512k1
+  one makes no constant-time claim, and the secp256k1 one
   uses a library ECDH call with no constant-time claim. The P-521 one uses
   `crypto/ecdh`, whose backend states it is constant time; nothing here has
   measured it.
-- The P-521 schemes have no recorded benchmark.
+- The P-521 and secp512k1 schemes have no recorded benchmark.
+- The secp512k1 group has no known-answer test against an outside source,
+  and `testdata/vectors.json` has no route for the secp512k1 schemes.
+- The Goose snapshot under `docs/formal/goose/` was not regenerated after
+  the secp512k1 change, and `make goose` was not run.
 - `DecryptError` strips one layer per hop of the route, not BOLT 4's fixed
   27, so its timing shows the route's length to whoever can time the origin
   node.

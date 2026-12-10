@@ -110,6 +110,8 @@ Nothing is committed or pushed without the owner asking.
   range worked.
 - **The secp384k1 dependency is pinned to a commit, not a tag.** It has no
   releases. Updating it is a deliberate `go get` at a named commit.
+  The finneycurves dependency, added on 2026-12-09 for secp512k1, is
+  pinned the same way.
 - **`-race` together with `-cover` on the lattice code exceeds the test
   timeout.** `make check` once ran `go test -race -count=1 -cover ./...`.
   After the rank-generic ML-KEM and the Kaiburr sets landed, the `kem`

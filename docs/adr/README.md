@@ -25,3 +25,6 @@ what follows from it, and what was considered and not done.
   the repository's own lattice code, with circl kept as a test reference.
 - [007](007-p521-dhkem.md): NIST P-521 joins secp256k1 and secp384k1 as a
   classical half for hybrids, on the standard library's `crypto/ecdh`.
+- [008](008-secp512k1-dhkem.md): secp512k1, the 512-bit curve of the
+  finneycurves family, joins the other three as an experimental classical
+  half for hybrids.

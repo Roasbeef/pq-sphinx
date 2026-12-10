@@ -1,8 +1,8 @@
 ---
 title: Testing
 type: implementation
-updated: 2026-12-07
-sources: [packet_test.go, failure_test.go, vectors_test.go, bench_test.go, kem/kem_test.go, kem/p521_test.go, kem/lattice_test.go, kem/circl_test.go, kem/bench_test.go, testdata/bolt4-failure.json, Makefile]
+updated: 2026-12-09
+sources: [docs/adr/008-secp512k1-dhkem.md, packet_test.go, failure_test.go, vectors_test.go, bench_test.go, kem/kem_test.go, kem/p521_test.go, kem/lattice_test.go, kem/circl_test.go, kem/bench_test.go, testdata/bolt4-failure.json, Makefile]
 ---
 
 # Testing
@@ -47,7 +47,7 @@ timing-leak measurement has been run.
 | Test | What it establishes |
 |---|---|
 | `TestPacketSizesMatchPost` | The geometry reproduces all eighteen cells of the Delving post's max-N table for ML-KEM-512, -768 and -1024 |
-| `TestEndToEnd` | Under each of the fourteen schemes, routes of 1, 2, 5 and the largest tested length deliver every payload, and the sender's secrets match what each hop derives. The largest tested length is `min(20, MaxHops(...))`: 20 for most schemes, 8 for Kaiburr-4608 and 6 for Kaiburr-6144, whose 20-hop packets would exceed one Lightning message. That last case fills the routing info to the byte |
+| `TestEndToEnd` | Under each of the seventeen schemes, routes of 1, 2, 5 and the largest tested length deliver every payload, and the sender's secrets match what each hop derives. The largest tested length is `min(20, MaxHops(...))`: 20 for most schemes, 8 for Kaiburr-4608 and 6 for Kaiburr-6144, whose 20-hop packets would exceed one Lightning message. That last case fills the routing info to the byte |
 | `TestRouteMustFit` | A route that exactly fills the routing info is accepted, one byte more is `ErrRoute`, and so is an empty route |
 | `TestParamsValidate` | A packet over the message limit, a missing KEM and a routing info of 40 bytes are each `ErrParams`, and a routing info of 41 bytes, the smallest that holds a frame with a nine-byte length prefix, is accepted |
 | `TestTamperingIsDetected` | A bit flipped at every thirteenth byte and at the last byte is rejected, at the first hop and at the second, under ML-KEM-768, a secp384k1 hybrid and a P-521 hybrid. Wrong associated data and the wrong hop's key are `ErrHMAC` too, and so is the packet relabelled as another version at a hop that speaks that version with the same key. A private key from another scheme is `kem.ErrKeyType`, not `ErrHMAC`. `Process` handed a `Packet` built by hand repeats the checks `DecodePacket` makes: a wrong version is `ErrVersion`, and a short routing info or a long ciphertext is `ErrPacketSize` |
@@ -79,11 +79,11 @@ parser with bad input, since parsing happens after authentication.
 
 | Test | What it establishes |
 |---|---|
-| `TestWireSizes` | Public key and ciphertext sizes of all fourteen schemes equal the published values, and `ByName` finds each |
+| `TestWireSizes` | Public key and ciphertext sizes of all seventeen schemes equal the published values, and `ByName` finds each |
 | `TestRoundTrip` | For every scheme: decapsulation recovers the secret, key derivation and encapsulation are deterministic in their seeds, a public key survives its encoding, and a new seed gives a new ciphertext and secret |
 | `TestCiphertextBinding` | No single-bit change to a ciphertext decapsulates to the original secret. Every byte is tried for ciphertexts up to 256 bytes, every 37th for longer ones |
 | `TestRejectsBadInput` | Wrong seed, key and ciphertext lengths are rejected with `ErrSeed`, `ErrPublicKey` and `ErrCiphertext`, and a key from another scheme is `ErrKeyType` |
-| `TestDHKEMRejectsInvalidPoints` | All three curve schemes refuse an encoding that is not a point, refuse a public key 32 bytes longer than their own encoding (65 bytes for secp256k1), and refuse the zero and all-ones scalars with `ErrSeed` |
+| `TestDHKEMRejectsInvalidPoints` | All four curve schemes refuse an encoding that is not a point, refuse a public key 32 bytes longer than their own encoding (65 bytes for secp256k1), and refuse the zero and all-ones scalars with `ErrSeed` |
 | `TestP521KnownAnswer` | The P-521 group reproduces RFC 5903's 521-bit test vector: both public keys and the shared x-coordinate |
 | `TestP521CompressedEncoding` | P-521 public keys equal the standard library's compressed encoding of the same key, over 32 seeds that include both parities of y |
 | `TestP521ScalarMask` | The seven high bits of a P-521 seed are ignored for key derivation and encapsulation, and the group order is still rejected |

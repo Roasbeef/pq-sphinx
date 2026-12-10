@@ -5,8 +5,8 @@ blinding swapped out for one KEM ciphertext per hop, so that onion routing
 survives a quantum attacker.
 
 This is a research implementation. The wire format is a draft, no suite has
-been assigned, nothing about its security is proven, and the secp256k1 and secp384k1
-Diffie-Hellman code paths are not constant time. Don't route real payments
+been assigned, nothing about its security is proven, and the secp256k1, secp384k1 and
+secp512k1 Diffie-Hellman code paths are not constant time. Don't route real payments
 with it.
 
 ## Why
@@ -55,6 +55,8 @@ two sizes. Implemented today:
 | DHKEM-secp256k1+ML-KEM-768 | 1,217 | 1,121 | 1,253 |
 | DHKEM-secp384k1+ML-KEM-768 | 1,232 | 1,136 | 1,268 |
 | DHKEM-secp384k1+ML-KEM-1024 | 1,616 | 1,616 | 1,748 |
+| DHKEM-secp512k1+ML-KEM-768 | 1,248 | 1,152 | 1,284 |
+| DHKEM-secp512k1+ML-KEM-1024 | 1,632 | 1,632 | 1,764 |
 | DHKEM-P521+ML-KEM-768 | 1,251 | 1,155 | 1,287 |
 | DHKEM-P521+ML-KEM-1024 | 1,635 | 1,635 | 1,767 |
 
@@ -62,7 +64,10 @@ The hybrids pair a classical Diffie-Hellman KEM with a lattice KEM through
 a split-key PRF combiner, so the result holds as long as either half does.
 The classical half is nearly free: adding
 [secp384k1](https://github.com/Roasbeef/secp384k1) to ML-KEM-768 costs 48
-bytes on a 1,220 byte hop, and NIST P-521 costs 67. P-521 is there because
+bytes on a 1,220 byte hop, secp512k1 (the 512-bit curve of the
+[finneycurves](https://github.com/roasbeef/finneycurves) family, also
+experimental, [ADR-008](docs/adr/008-secp512k1-dhkem.md)) costs 64, and NIST
+P-521 costs 67. P-521 is there because
 a [proposal for a Bitcoin cryptography upgrade](https://delvingbitcoin.org/t/design-for-a-bitcoin-cryptography-upgrade/3338)
 picks it as its curve ([ADR-007](docs/adr/007-p521-dhkem.md)).
 
@@ -145,13 +150,13 @@ What that doesn't give you:
   and route blinding modelled in ProVerif. None of this says the scheme is
   secure.
 - No independent implementation has consumed `testdata/vectors.json`.
-- The secp256k1 and secp384k1 Diffie-Hellman paths are not constant time;
+- The secp256k1, secp384k1 and secp512k1 Diffie-Hellman paths are not constant time;
   the P-521 one uses the standard library's `crypto/ecdh`, whose backend
   states that it is, which is not measured here. Secrets aren't zeroized.
 - No route blinding, onion messages, trampoline, or attributable failures.
   Route blinding is chosen (ADR-005) and modelled symbolically, but not
   specified or implemented.
-- secp384k1 is experimental and has had no outside review.
+- secp384k1 and secp512k1 are experimental and have had no outside review.
 
 ## Documents
 

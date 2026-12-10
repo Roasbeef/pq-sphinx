@@ -1,8 +1,8 @@
 ---
 title: The hybrid schemes
 type: scheme
-updated: 2026-12-07
-sources: [docs/adr/007-p521-dhkem.md, kem/hybrid.go, kem/sizes.go, kem/kem_test.go, cmd/onionsize/main.go, docs/raw/2026-12-05-owner-direction.md, docs/raw/2026-12-05-eprint-papers.md]
+updated: 2026-12-09
+sources: [docs/adr/007-p521-dhkem.md, docs/adr/008-secp512k1-dhkem.md, kem/hybrid.go, kem/sizes.go, kem/kem_test.go, cmd/onionsize/main.go, docs/raw/2026-12-05-owner-direction.md, docs/raw/2026-12-05-eprint-papers.md]
 ---
 
 # The hybrid schemes
@@ -13,13 +13,15 @@ so that breaking the result requires breaking both. The combiner is on the
 
 ## Implemented
 
-Five hybrids are defined in `kem/hybrid.go` and returned by `kem.All()`:
+Seven hybrids are defined in `kem/hybrid.go` and returned by `kem.All()`:
 
 | Go name | Scheme name | Public key | Ciphertext |
 |---|---|---:|---:|
 | `Secp256k1MLKEM768` | DHKEM-secp256k1+ML-KEM-768 | 1,217 | 1,121 |
 | `Secp384k1MLKEM768` | DHKEM-secp384k1+ML-KEM-768 | 1,232 | 1,136 |
 | `Secp384k1MLKEM1024` | DHKEM-secp384k1+ML-KEM-1024 | 1,616 | 1,616 |
+| `Secp512k1MLKEM768` | DHKEM-secp512k1+ML-KEM-768 | 1,248 | 1,152 |
+| `Secp512k1MLKEM1024` | DHKEM-secp512k1+ML-KEM-1024 | 1,632 | 1,632 |
 | `P521MLKEM768` | DHKEM-P521+ML-KEM-768 | 1,251 | 1,155 |
 | `P521MLKEM1024` | DHKEM-P521+ML-KEM-1024 | 1,635 | 1,635 |
 
@@ -40,6 +42,11 @@ The two P-521 hybrids were added on 2026-12-07 because a proposal for a
 Bitcoin base-layer cryptography upgrade picks P-521 as its curve
 ([ADR-007](../../adr/007-p521-dhkem.md)). Their classical half is the only
 one with a constant-time claim, which comes from the Go standard library.
+
+The two secp512k1 hybrids were added on 2026-12-09 at the owner's request
+([ADR-008](../../adr/008-secp512k1-dhkem.md)). Their classical half is
+experimental like the secp384k1 one, with no constant-time claim and no
+outside review. They have no test vector and no benchmark.
 
 ## Sized but not implemented
 

@@ -34,7 +34,7 @@ flowchart TB
         direction TB
         sc["Scheme interface (kem.go)"]
         ml["MLKEM512, 768, 1024<br/>(mlkem.go)"]
-        dh["dhkem (dhkem.go)<br/>secp256k1, secp384k1, P-521"]
+        dh["dhkem (dhkem.go)<br/>secp256k1, secp384k1, secp512k1, P-521"]
         hy["hybrid (hybrid.go)<br/>split-key PRF combiner"]
         la["latticeScheme (lattice.go)<br/>rank-generic ML-KEM"]
         kb["Kaiburr1792, 4608, 6144<br/>(kaiburr.go)"]
@@ -259,12 +259,12 @@ exist.
 | Implementation | Backing | Explicit rejection | Notes |
 | --- | --- | --- | --- |
 | `latticeScheme` | The code in `kem/lattice.go`, with the parameters of FIPS 203 for ML-KEM and of the Kaiburr paper for Kaiburr | Wrong length, unreduced public key | The ML-KEM sets are checked against circl and `crypto/mlkem` by `TestGenericMatchesMLKEM` and `TestMLKEMMatchesStdlib`. |
-| `dhkem` | `dhGroup`: `secp256k1Group`, `secp384k1Group`, `p521Group` | Invalid point, out-of-range scalar | Hashed ElGamal. The first two groups are not constant time: secp384k1 scalar multiplication is variable time, and the secp256k1 library's ECDH routine makes no constant-time claim. `p521Group` runs on the standard library's `crypto/ecdh`, whose backend states that it is constant time (ADR-007). |
+| `dhkem` | `dhGroup`: `secp256k1Group`, `secp384k1Group`, `secp512k1Group`, `p521Group` | Invalid point, out-of-range scalar | Hashed ElGamal. The first three groups are not constant time: secp384k1 and secp512k1 scalar multiplication makes no constant-time claim (secp384k1's is documented variable time), and the secp256k1 library's ECDH routine makes no constant-time claim. `p521Group` runs on the standard library's `crypto/ecdh`, whose backend states that it is constant time (ADR-007). |
 | `hybrid` | Any two `Scheme` values | Whatever either half rejects | `combine` XORs two HMACs, each keyed by one half's secret over both ciphertexts: the general split-key PRF form of Giacon, Heuer and Poettering. |
 
 Every implementation checks that a key it is handed is its own and returns
 `ErrKeyType` otherwise, so a key for one scheme is never interpreted under
-another. `kem.All` lists the fourteen implemented schemes; it drives the
+another. `kem.All` lists the seventeen implemented schemes; it drives the
 table-driven tests, so a scheme added there is exercised end to end without
 new test code.
 
@@ -299,7 +299,7 @@ required to be safe for concurrent use; `crypto/rand.Reader` is.
 - The three Kaiburr hybrids are present as sizes only. The lattice code has had no constant-time audit.
 - `MemoryReplayLog` is the only `ReplayLog`. Nothing persists or prunes
   tags.
-- Secrets are not zeroized after use. The secp256k1 and secp384k1 `dhkem`
+- Secrets are not zeroized after use. The secp256k1, secp384k1 and secp512k1 `dhkem`
   groups are not constant time; `p521Group` relies on what `crypto/ecdh`
   states about itself (ADR-007).
 - Nothing in this document has been checked by a model checker or prover.
