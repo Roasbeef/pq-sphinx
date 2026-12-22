@@ -1,7 +1,7 @@
 ---
 title: Open questions
 type: questions
-updated: 2026-12-09
+updated: 2026-12-21
 sources: [docs/raw/2026-12-05-delving-pq-lightning-bolt4-section.md, docs/raw/2026-12-05-owner-direction.md, docs/raw/2026-12-05-eprint-papers.md, params.go, kem/sizes.go, kem/lattice.go, docs/raw/2026-12-05-kaiburr-reference-code.md]
 ---
 
@@ -23,10 +23,14 @@ show ML-KEM-768 at 20 hops costs 24,433 bytes, while Kaiburr-4608 cannot go
 past 8 hops in one Lightning message. Which suite the specification makes
 mandatory is undecided.
 
-**One KEM key or two.** The Delving post assumes "the same ML-KEM key is used
-for BOLT 8 encrypted transport creation, and also the onion layer". That is an
-assumption, not a ruling. Reusing one key across two protocols needs an
-argument that neither protocol acts as a decapsulation oracle for the other.
+**Rotating the onion key.** The onion key is separate from the transport key
+(the owner's ruling of 2026-12-21, in pq-bolt-noise's ADR-004), so it can
+rotate on its own schedule. pq-lightning-gossip's delegation analysis would
+rotate it once an epoch, which bounds what a leaked key exposes. Nothing here
+says how long a hop keeps an old key, or how the replay log is reset. A
+[blinded path](concepts/route-blinding.md) encapsulates to the hop's node key,
+so a path stops working once the hop drops the key it was made to, which
+matters for a long-lived offer.
 
 **Mixed-suite routes.** `Params` fixes one KEM for the whole packet, so every
 hop on a route must use the same scheme. A route across nodes that advertise

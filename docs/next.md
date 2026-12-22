@@ -227,8 +227,9 @@ These are the owner's calls. Nothing in the code presumes an answer.
 
 - **Which suite is mandatory, and its `max_hops`.** The spec lists
   candidates and assigns no version byte. The tests use version 1.
-- **Whether the onion KEM key is the BOLT 8 transport key.** The Delving
-  post assumes so.
+- **How the onion key rotates.** It is separate from the transport key (the
+  owner's ruling of 2026-12-21, pq-bolt-noise ADR-004). How long a hop keeps
+  an old key is open, and dropping one ends every blinded path made to it.
 - **The secp384k1 rationale.** The owner's note says a speedup in finding
   elliptic curve discrete logs motivates the larger curve and keeps hybrids
   worthwhile. The source is a rumor, reported on 2026-12-05, that an N-bit

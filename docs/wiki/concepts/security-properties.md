@@ -1,7 +1,7 @@
 ---
 title: Security properties
 type: concept
-updated: 2026-12-09
+updated: 2026-12-21
 sources: [docs/adr/008-secp512k1-dhkem.md, docs/formal/lean/README.md, docs/formal/proverif/README.md, docs/formal/easycrypt/README.md, packet.go, process.go, failure.go, kem/kem.go, kem/hybrid.go, kem/dhkem.go, packet_test.go, failure_test.go, kem/kem_test.go, docs/raw/2026-12-05-eprint-papers.md, docs/raw/2026-12-05-owner-direction.md]
 ---
 
@@ -175,8 +175,8 @@ library ECDH routine that makes no constant-time claim. The P-521 one runs on
 the standard library's `crypto/ecdh`, whose backend states that it is
 constant time; that is a claim read in the source, not measured. See [DHKEM](../schemes/dhkem.md).
 
-The format's behavior when one KEM key is shared with the BOLT 8 handshake,
-as the Delving post assumes, has not been analyzed.
+One KEM key shared with the transport handshake is not a case to analyze:
+the owner ruled on 2026-12-21 that the onion and transport keys are separate.
 
 Denial of service has not been studied. Each incoming packet costs a
 decapsulation before the HMAC can reject it. For ML-KEM that is cheap. The
