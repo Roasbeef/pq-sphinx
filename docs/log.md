@@ -608,3 +608,11 @@ hybrid KEM step drawn out. They follow the spec's "Packet construction" and
 code-level diagrams in `architecture.md` do not. Both were rendered with the
 Mermaid command-line tool to check that they parse. No code or wire format
 changed.
+
+## [2026-12-21] change | The onion key is not the transport key
+
+The owner ruled that a node's onion key and its transport key are separate
+key pairs (pq-bolt-noise ADR-004). The open question "one KEM key or two" is
+replaced by the one the ruling leaves: how the onion key rotates, and what
+that does to blinded paths. The security properties page and the handoff
+follow. No code changes.
